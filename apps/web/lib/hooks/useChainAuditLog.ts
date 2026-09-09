@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CONSENSUS_VOTING_ADDRESS, POLL_INTERVAL_MS, isContractConfigured } from "../config";
 import { publicClient } from "../publicClient";
 import { CONSENSUS_VOTING_ABI } from "../abi";
+import { getContractEventsChunked } from "../chunkedLogs";
 import { outcomeFromChain, type AuditLogEntry } from "../types";
 
 const CONTRACT = {
@@ -31,13 +32,8 @@ export function useChainAuditLog(limit = 30) {
     refetchInterval: POLL_INTERVAL_MS * 2,
     queryFn: async (): Promise<AuditLogEntry[]> => {
       const [resolvedLogs, executedLogs] = await Promise.all([
-        publicClient.getContractEvents({ ...CONTRACT, eventName: "Resolved", fromBlock: 0n, toBlock: "latest" }),
-        publicClient.getContractEvents({
-          ...CONTRACT,
-          eventName: "ExecutionRecorded",
-          fromBlock: 0n,
-          toBlock: "latest",
-        }),
+        getContractEventsChunked({ ...CONTRACT, eventName: "Resolved", fromBlock: 0n }),
+        getContractEventsChunked({ ...CONTRACT, eventName: "ExecutionRecorded", fromBlock: 0n }),
       ]);
 
       const executionByWindow = new Map<string, { dreamdexTxHash: `0x${string}` }>();

@@ -10,6 +10,13 @@
 // read the live BTC spot feed and the current window's strike/book. See
 // docs/backend.md for the full data flow and failure modes.
 
+// Loads .env into process.env — must be the first thing imported, before any
+// other import reads process.env (config.ts, ec-core's own loadConfig()).
+// Real bug found running this service for the first time against live
+// testnet: `dotenv` was a listed dependency in every service's package.json
+// but never actually invoked anywhere — .env files were silently never
+// loaded. Typechecking cannot catch this; only actually running it does.
+import "dotenv/config";
 import {
   createExchange,
   loadConfig as loadEcConfig,

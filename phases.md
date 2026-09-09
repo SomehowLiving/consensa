@@ -4,6 +4,8 @@ Status: living document. Update immediately if scope moves between phases.
 
 Hard external constraint: hackathon submissions close **2026-09-11, 18:00 UTC** (see `HACKATHON-STRATEGY.md`). Phases 0–3 are the hackathon-window scope. Phase 4 is explicitly post-hackathon.
 
+> **2026-09-09 update: the full mechanism is now verified live on Shannon testnet, not just typechecked.** `ConsensusVoting` is deployed at `0x70E06FCf44dF8fFD22e010Cf6629dc116Df12969`. All four services ran together against it for real, producing three complete windows — including one genuine (not staged) disagreement: window `0x...18075` resolved quant=Up vs. ai-a=Down vs. ai-b=Down → majority Down → a real DreamDEX order (`placeLimit`, tx `0x278467bb...`) → a real `recordExecution` call (tx `0x76dd6d1b...`), all independently confirmed via `cast` against chain state, not just service logs. Full detail in the per-phase notes below. Four real bugs were found and fixed only by actually running this, none of which typechecking could have caught: `dotenv` was never invoked despite being a listed dependency (no service ever loaded its own `.env`); Somnia's `eth_getLogs` rejects ranges over 1000 blocks (broke `executor` and would have broken the frontend's live-mode hooks identically); Somnia's real gas cost for deploying `ConsensusVoting` is ~32M gas, roughly 7-20x what Foundry's local gas estimation predicted; and Groq's model lineup had moved on from this repo's original default (`llama-3.3-70b-versatile` no longer exists on their API).
+
 ## Phase 0 — Foundation (this session)
 
 **Goal:** a repository a team can actually divide work across, with no ambiguity about interfaces.
@@ -33,7 +35,7 @@ Hard external constraint: hackathon submissions close **2026-09-11, 18:00 UTC** 
 
 **Kill list for this phase:** no AI yet, no frontend yet, no claim-sweep loop yet, no ETH.
 
-**Status: code complete, not yet deployed or run against live testnet.** `ConsensusVoting.sol` is tested (14/14, local Foundry EVM) but not deployed to Shannon — no address exists yet. `signal-quant` and `executor` typecheck cleanly and are structurally ready, but neither has been run against a live RPC or a funded key. Deploying and running one real end-to-end window is the next concrete action, ahead of anything in Phase 2/3.
+**Status: DONE, verified live.** Deployed to Shannon testnet at `0x70E06FCf44dF8fFD22e010Cf6629dc116Df12969` (deploy tx required `--gas-limit 45000000` — Foundry's own gas estimate undershot Somnia's real requirement by ~7-20x, see the update note above). `signal-quant` ran for real, discovered a live BTC market (`BTC-0-09SEP26-1300/tUSDC`), computed a real vote via the ported `ec-oracle-follow` formula, and committed/revealed on-chain (e.g. tx `0x015dd6d5...` / `0x2dbe565b...`). `executor` placed a real order and called `recordExecution` (tx `0x278467bb...` / `0x76dd6d1b...`). All independently verified via `cast`, not just service logs.
 
 ## Phase 2 — Full consensus + execution safety
 
@@ -46,7 +48,7 @@ Hard external constraint: hackathon submissions close **2026-09-11, 18:00 UTC** 
 
 **Acceptance criteria:** a full window where the quant and one AI signal genuinely produce different votes (not staged) is captured on testnet and visible in a raw event log; a voided market is correctly redeemed at 0.5/0.5 without manual intervention; a deliberately delayed/killed signal service does not hang the window past its deadline.
 
-**Status: code complete, not yet exercised on live testnet.** `signal-ai-a`/`signal-ai-b` (momentum vs. mean-reversion framing, deliberately different default providers — see `docs/ai-agents.md`), the threshold/`NoConsensus`/abstention logic (tested at the contract level, 14/14), and `executor`'s claim-sweep/void-handling/order-verification are all written and typecheck cleanly. Not yet verified: an actual LLM API call succeeding end-to-end, a real voided-market redemption, or a genuine (not manually forced) disagreement between the quant and an AI leg — all require a live deployment and funded keys to observe for real.
+**Status: DONE, verified live — including the exact scenario this phase exists to prove.** `signal-ai-a` (OpenRouter, `openai/gpt-4o-mini`) and `signal-ai-b` (Groq, `openai/gpt-oss-20b` — the original default model no longer exists on Groq's API, corrected after a live 404) both cast real votes from real LLM calls. Window `0x...18075`: quant voted Up, ai-a and ai-b both independently voted Down — a genuine, non-staged disagreement, not the identical-replica theater the original (pre-Drill-Test) design would have produced. `ConsensusVoting` correctly tallied 1 Up / 2 Down and resolved Down; `executor` correctly traded the majority outcome. Two further real windows (`0x...180fd`, `0x...180fb`) resolved 3-of-3 unanimous Down, also correctly executed. Not yet observed live: a voided-market redemption (no window has reached its DreamDEX expiry yet in the ~6 minutes tested) — tracked as the one remaining unverified item in this phase.
 
 ## Phase 3 — Dashboard + demo mode
 

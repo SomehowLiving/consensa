@@ -8,6 +8,10 @@
 // flow and docs/ai-agents.md for why this duplication, not a shared "signal
 // runner," is the correct design.
 
+// Loads .env into process.env — must be the first import. See
+// signal-quant/src/index.ts's header comment for the real bug this fixes
+// (dotenv was listed but never invoked anywhere in this repo).
+import "dotenv/config";
 import { createExchange, loadConfig as loadEcConfig, shutdown as shutdownEc } from "@dreamdex-bot-kit/ec-core";
 import { ConsensusVotingSigner, PendingRevealStore, Vote, hashVote, randomSalt, somniaChain, SpotHistory, type WindowId } from "@consensa/shared";
 import { loadSignalAiAConfig } from "./config.js";

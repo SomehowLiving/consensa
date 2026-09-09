@@ -11,8 +11,12 @@ optimizer_runs = 200
 fs_permissions = [{ access = "read", path = "./" }]
 
 [rpc_endpoints]
-somnia_testnet = "${SOMNIA_RPC_URL:-https://dream-rpc.somnia.network}"
-somnia_mainnet = "${SOMNIA_MAINNET_RPC_URL:-https://api.infra.mainnet.somnia.network}"
+# Foundry's TOML env-var expansion does not support bash-style `${VAR:-default}`
+# fallback syntax (confirmed by hitting "environment variable not found" using
+# it) — these are the confirmed public endpoints (docs/somnia.md §1) directly.
+# Override with `--rpc-url <url>` on the command line if you need a different one.
+somnia_testnet = "https://dream-rpc.somnia.network"
+somnia_mainnet = "https://api.infra.mainnet.somnia.network"
 
 [etherscan]
 # Somnia's block explorer verification endpoint is not yet confirmed against

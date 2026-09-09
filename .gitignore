@@ -23,3 +23,9 @@ contracts/broadcast/*/*/run-*.json
 # Misc
 .DS_Store
 *.log
+.keys/
+
+# Local per-process runtime state (PendingRevealStore / ExecutorStore) —
+# never the source of truth, never shared — see architecture.md §5.
+.consensa/
+services/*/.consensa/

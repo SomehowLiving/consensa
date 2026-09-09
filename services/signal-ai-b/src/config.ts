@@ -17,12 +17,24 @@ const schema = z.object({
   POLL_INTERVAL_MS: numWithDefault(10_000),
 
   /// Groq's OpenAI-compatible endpoint by default — a different vendor from
-  /// signal-ai-a's OpenAI default, deliberately. Override freely; what
-  /// matters is that AI_A_* and AI_B_* end up pointed at different
+  /// signal-ai-a's OpenAI/OpenRouter default, deliberately. Override freely;
+  /// what matters is that AI_A_* and AI_B_* end up pointed at different
   /// providers/models in deployment, not which specific ones.
+  ///
+  /// Model default verified live against Shannon testnet, 2026-09-09:
+  /// `llama-3.3-70b-versatile` (the original default here) no longer exists
+  /// on Groq's API (404 model_not_found) — Groq's lineup has moved on since.
+  /// `openai/gpt-oss-120b` and `groq/compound-mini` were also tried and both
+  /// refused the prediction task outright ("I can't help with that"),
+  /// correctly parsed as a null vote by `parseDirectionalCall` rather than
+  /// crashing — a real, working example of the fail-closed path in
+  /// docs/security.md §3. `openai/gpt-oss-20b` is the one that actually
+  /// engages with the task; confirmed with a real call. Re-verify this
+  /// against Groq's `/models` endpoint before trusting it further into the
+  /// future — provider lineups drift.
   AI_B_BASE_URL: z.string().url().default("https://api.groq.com/openai/v1"),
   AI_B_API_KEY: z.string().min(1, "AI_B_API_KEY is required"),
-  AI_B_MODEL: z.string().default("llama-3.3-70b-versatile"),
+  AI_B_MODEL: z.string().default("openai/gpt-oss-20b"),
 
   AI_B_MOMENTUM_WINDOW_MS: numWithDefault(60_000),
   AI_B_VOL_WINDOW_MS: numWithDefault(600_000),

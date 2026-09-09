@@ -12,6 +12,10 @@
 // Contracts path (corrected from an earlier, wrong assumption that
 // DreamDEX's spot-only split-key model applied here).
 
+// Loads .env into process.env — must be the first import. See
+// signal-quant/src/index.ts's header comment for the real bug this fixes
+// (dotenv was listed but never invoked anywhere in this repo).
+import "dotenv/config";
 import {
   createExchange,
   loadConfig as loadEcConfig,
@@ -21,12 +25,44 @@ import {
   placeLimit,
   type EcContext,
 } from "@dreamdex-bot-kit/ec-core";
+import type { GetContractEventsReturnType } from "viem";
 import { ConsensusVotingSigner, Outcome, consensusVotingAbi, somniaChain } from "@consensa/shared";
 import { loadExecutorConfig, type ExecutorConfig } from "./config.js";
 import { findMarketByWindowId, hasHeadroom } from "./market.js";
 import { ExecutorStore } from "./store.js";
 
 const log = (s: string) => console.log(`${new Date().toISOString()} [executor] ${s}`);
+
+/// Somnia's RPC rejects `eth_getLogs` ranges wider than 1000 blocks
+/// ("block range exceeds 1000") — confirmed live, and the same limit
+/// `ec-dreamdex-hackathon-template`'s own `discover.mjs` works around by
+/// walking backwards in 1000-block windows. Real bug found running this
+/// service for the first time against live testnet: a naive single-shot
+/// `fromBlock: 0n, toBlock: "latest"` call fails outright the moment more
+/// than 1000 blocks have passed since genesis — which, on a chain this fast,
+/// is a matter of minutes, not days. This walks FORWARD from `fromBlock` in
+/// ≤1000-block chunks instead of a single unbounded call.
+type ResolvedLogs = GetContractEventsReturnType<typeof consensusVotingAbi, "Resolved">;
+
+async function getResolvedLogsChunked(cv: ConsensusVotingSigner, fromBlock: bigint): Promise<ResolvedLogs> {
+  const latest = await cv.client.getBlockNumber();
+  const CHUNK = 999n;
+  const all: ResolvedLogs = [];
+  let start = fromBlock;
+  while (start <= latest) {
+    const end = start + CHUNK < latest ? start + CHUNK : latest;
+    const logs = await cv.client.getContractEvents({
+      address: cv.address,
+      abi: consensusVotingAbi,
+      eventName: "Resolved",
+      fromBlock: start,
+      toBlock: end,
+    });
+    all.push(...logs);
+    start = end + 1n;
+  }
+  return all;
+}
 
 async function tryExecuteWindow(
   ecCtx: EcContext,
@@ -117,6 +153,16 @@ async function main() {
   }
 
   const store = new ExecutorStore(cfg.STATE_FILE);
+  // Never scan from block 0 (genesis) — this service only cares about
+  // windows resolved from the moment it starts onward, and on a chain this
+  // fast, genesis-to-now can already exceed the 1000-block getLogs cap
+  // within minutes of a contract's own deployment (see the chunking helper
+  // above, added after hitting exactly this in the first live run).
+  if (store.getLastBlock() === 0n) {
+    const startBlock = await cv.client.getBlockNumber();
+    store.setLastBlock(startBlock);
+    log(`first run — starting event scan from current block ${startBlock}, not genesis`);
+  }
   log(`up as ${cv.signerAddress} on ${cfg.NETWORK} · consensusVoting=${cfg.CONSENSUS_VOTING_ADDRESS}`);
 
   let stop = false;
@@ -125,13 +171,7 @@ async function main() {
 
   while (!stop) {
     try {
-      const resolvedLogs = await cv.client.getContractEvents({
-        address: cv.address,
-        abi: consensusVotingAbi,
-        eventName: "Resolved",
-        fromBlock: store.getLastBlock(),
-        toBlock: "latest",
-      });
+      const resolvedLogs = await getResolvedLogsChunked(cv, store.getLastBlock());
 
       let highestSeen = store.getLastBlock();
       for (const l of resolvedLogs) {
