@@ -1,0 +1,42 @@
+name: contracts-ci
+
+# Runs the Foundry test suite for contracts/ on every push and PR that could
+# affect it. See docs/infrastructure.md for the full CI/deployment write-up.
+# Deliberately scoped to contracts/ only — services/, apps/web, and
+# packages/shared have no CI wired up yet (no code exists there as of this
+# writing; add sibling jobs once those packages have something to test/lint).
+
+on:
+  push:
+    paths:
+      - "contracts/**"
+      - ".github/workflows/contracts-ci.yml"
+  pull_request:
+    paths:
+      - "contracts/**"
+      - ".github/workflows/contracts-ci.yml"
+
+jobs:
+  test:
+    name: forge build + test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - name: Checkout (with submodules — forge-std, openzeppelin-contracts)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Show forge version
+        run: forge --version
+
+      - name: Build
+        run: forge build --sizes
+
+      - name: Test
+        run: forge test -vvv

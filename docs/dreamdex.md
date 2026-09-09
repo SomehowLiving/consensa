@@ -61,14 +61,15 @@ interface IBinaryMarketsModule {
 
 Full interface, including `OutcomeToken6909` (ERC-6909 singleton holding every market's Up/Down as token ids) and the collateral ERC-20 surface: `contracts/src/IEventContracts.sol` in this repo (copied and re-verified from the hackathon template, not re-typed from memory).
 
-## 4. The operator / split-key model (Consensa's execution security primitive)
+## 4. Key model for execution — corrected after reading `ec-core` source directly
 
-Two keys, two roles — verified live on Somnia mainnet per the bot kit's own docs (`dreamdex-bot-kit/docs/session-keys.md`):
+**This section originally claimed DreamDEX's operator/split-key model (fund key + hot operator key, `OperatorPermissionsRegistry`, `placeOrderFor`/`cancelOrderFor`) as Consensa's execution security primitive. That was wrong, and the error had already propagated into `docs/contracts.md`, `docs/security.md`, and `docs/infrastructure.md` before it was caught — corrected here and in all three of those files.**
 
-- **Fund key (owner)** — cold, rarely used. Deposits working capital into the pool's vault (`setManualVaultMode(true)` + `depositVault`) and grants the operator permission (`grantOperator`) via the on-chain `OperatorPermissionsRegistry`. Only key that can withdraw.
-- **Operator key (the running service)** — hot. Calls `placeOrderFor` / `cancelOrderFor` on the owner's behalf. **Cannot deposit, withdraw, or grant approvals** — enforced on-chain, not by service-level convention. Every fill settles to the owner's vault.
+The split-key model is real, but it lives ONLY in `@dreamdex-bot-kit/core` (the **spot** trading package — `docs/session-keys.md`'s own example imports from `@dreamdex-bot-kit/core`, and `placeOrderFor`/`grantOperator`/`OperatorPermissionsRegistry` are defined in `packages/core/src/{contract,operator,pool}.ts`). A direct grep of `@dreamdex-bot-kit/ec-core` — the **Event Contracts** package Consensa's `executor` actually uses — for any of those symbols returns **nothing**. Event Contract orders go through `ec-core`'s `placeLimit()` (`packages/ec-core/src/orders.ts`), which signs and sends directly with whatever `PRIVATE_KEY` is loaded via `createExchange({ withSigner: true })` — there is no owner/operator indirection, no on-chain custody separation, for this specific path.
 
-Setup is one-time, with the fund key, via the pattern in `dreamdex-bot-kit/scripts/operator-setup.ts`. Consensa's `executor` runs with `OWNER_ADDRESS` set to the fund address and `PRIVATE_KEY` set to the operator key — every `ec-core` strategy call then automatically routes through the `*For` entrypoints.
+**What this actually means for Consensa:** `executor` runs with a single hot key (`EXECUTOR_KEY`) that both signs Event Contract orders directly AND holds/receives the collateral it trades with. There is no DreamDEX-enforced on-chain guarantee limiting what that key can do if compromised — the mitigation has to be operational, not architectural: keep the deposited/held balance small and capped (a team policy, not a contract-enforced limit), monitor it, and rotate the key immediately on any sign of compromise. This is documented plainly as a real, load-bearing security gap in `docs/security.md` §7, not papered over.
+
+`(operatorId: number)` appearing in `IBinaryMarketsModule.redeem(...)` (§3 above) and in `ec-core`'s `operatorOf(market)` helper is an **unrelated, confusingly-similarly-named concept** — it identifies which market-operator entity a given binary market row belongs to (for fee/attribution purposes), not a signing-authority split. Do not conflate the two.
 
 ## 5. Redemption — pull, not push
 

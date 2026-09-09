@@ -1,0 +1,35 @@
+{
+  "windowId": "0xde01de01de01de01de01de01de01de01de01de01de01de01de01de01de01de01",
+  "asset": "BTC",
+  "scenario": "live",
+  "demoLabel": "DEMO — window in progress (commit phase)",
+  "threshold": 2,
+  "startOffsetSeconds": -180,
+  "commitPeriodSeconds": 300,
+  "revealPeriodSeconds": 300,
+  "outcome": "Pending",
+  "signals": [
+    {
+      "methodology": "quant",
+      "signerAddress": "0xa0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+      "committed": true,
+      "commitTxHash": "0xa0c1a0c1a0c1a0c1a0c1a0c1a0c1a0c1a0c1a0c1a0c1a0c1a0c1a0c1a0c1a0c1",
+      "revealed": false
+    },
+    {
+      "methodology": "ai-a",
+      "signerAddress": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "committed": true,
+      "commitTxHash": "0xb1c1b1c1b1c1b1c1b1c1b1c1b1c1b1c1b1c1b1c1b1c1b1c1b1c1b1c1b1c1b1c1",
+      "revealed": false
+    },
+    {
+      "methodology": "ai-b",
+      "signerAddress": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+      "committed": false,
+      "revealed": false
+    }
+  ],
+  "execution": null,
+  "settlement": null
+}

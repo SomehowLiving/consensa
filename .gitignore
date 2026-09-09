@@ -1,0 +1,25 @@
+# Secrets — never commit real keys/values
+.env
+.env.local
+*.env.local
+!.env.example
+!**/.env.example
+
+# Node
+node_modules/
+.pnpm-store/
+dist/
+build/
+
+# Next.js
+apps/web/.next/
+apps/web/out/
+
+# Foundry
+contracts/out/
+contracts/cache/
+contracts/broadcast/*/*/run-*.json
+
+# Misc
+.DS_Store
+*.log

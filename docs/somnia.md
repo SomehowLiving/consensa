@@ -38,7 +38,7 @@ Separately, these three Somnia platform features are real and documented at `doc
 Do not conflate these:
 
 1. **Chain-level session-key RPC** (`somnia_getSessionAddress`, `somnia_sendSessionTransaction`) — mentioned in some Somnia marketing content, but not found anywhere in DreamDEX's own tooling. Status for this hackathon: **unused, unverified for this integration.**
-2. **DreamDEX's application-level operator/split-key model** (`OperatorPermissionsRegistry`, `placeOrderFor`/`cancelOrderFor`) — a completely separate mechanism, DreamDEX-specific, confirmed live on mainnet, and the one Consensa actually uses. See `docs/dreamdex.md` §4.
+2. **DreamDEX's application-level operator/split-key model** (`OperatorPermissionsRegistry`, `placeOrderFor`/`cancelOrderFor`) — a completely separate mechanism, DreamDEX-specific, confirmed live on mainnet for **spot trading** (`@dreamdex-bot-kit/core`). Confirmed **absent** from the Event Contracts package (`@dreamdex-bot-kit/ec-core`) Consensa's `executor` actually uses — see `docs/dreamdex.md` §4 for the corrected key model.
 
 ## 5. USDso
 

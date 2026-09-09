@@ -1,0 +1,138 @@
+[
+  {
+    "windowId": "0xde04de04de04de04de04de04de04de04de04de04de04de04de04de04de04de04",
+    "asset": "BTC",
+    "demoLabel": "DEMO — historical window",
+    "threshold": 2,
+    "startOffsetSeconds": -2100,
+    "commitPeriodSeconds": 300,
+    "revealPeriodSeconds": 300,
+    "outcome": "Down",
+    "signals": [
+      { "methodology": "quant", "signerAddress": "0xa0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0", "committed": true, "revealed": true, "vote": "Down", "confidence": 0.6, "rationale": "Spot 0.7% below strike with negative momentum." },
+      { "methodology": "ai-a", "signerAddress": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1", "committed": true, "revealed": true, "vote": "Down", "confidence": 0.66, "rationale": "Downtrend continuation off the prior candle's rejection." },
+      { "methodology": "ai-b", "signerAddress": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2", "committed": true, "revealed": true, "vote": "Up", "confidence": 0.51, "rationale": "Marginal bounce signal off support; low conviction." }
+    ],
+    "execution": { "dreamdexOrderId": "104811", "dreamdexTxHash": "0xf00d02f00d02f00d02f00d02f00d02f00d02f00d02f00d02f00d02f00d02f00d" },
+    "settlement": { "status": "resolved-won", "payoutNote": "Settled Down. Position paid out in full." }
+  },
+  {
+    "windowId": "0xde05de05de05de05de05de05de05de05de05de05de05de05de05de05de05de05",
+    "asset": "BTC",
+    "demoLabel": "DEMO — historical window",
+    "threshold": 2,
+    "startOffsetSeconds": -3000,
+    "commitPeriodSeconds": 300,
+    "revealPeriodSeconds": 300,
+    "outcome": "Up",
+    "signals": [
+      { "methodology": "quant", "signerAddress": "0xa0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0", "committed": true, "revealed": true, "vote": "Up", "confidence": 0.58, "rationale": "Edge just above the formula's minimum threshold, positive momentum." },
+      { "methodology": "ai-a", "signerAddress": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1", "committed": true, "revealed": true, "vote": "Down", "confidence": 0.53, "rationale": "Reads recent volume as distribution, not accumulation." },
+      { "methodology": "ai-b", "signerAddress": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2", "committed": true, "revealed": true, "vote": "Up", "confidence": 0.69, "rationale": "Breakout above the prior 15m range high, sustained for two candles." }
+    ],
+    "execution": { "dreamdexOrderId": "104795", "dreamdexTxHash": "0xf00d03f00d03f00d03f00d03f00d03f00d03f00d03f00d03f00d03f00d03f00d" },
+    "settlement": { "status": "resolved-lost", "payoutNote": "Settled Down. Position paid out 0 — a correct consensus call is not a guaranteed win." }
+  },
+  {
+    "windowId": "0xde06de06de06de06de06de06de06de06de06de06de06de06de06de06de06de06",
+    "asset": "BTC",
+    "demoLabel": "DEMO — historical window",
+    "threshold": 2,
+    "startOffsetSeconds": -3900,
+    "commitPeriodSeconds": 300,
+    "revealPeriodSeconds": 300,
+    "outcome": "NoConsensus",
+    "signals": [
+      { "methodology": "quant", "signerAddress": "0xa0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0", "committed": true, "revealed": true, "vote": "Up", "confidence": 0.5, "rationale": "Edge essentially at the noise floor; borderline call." },
+      { "methodology": "ai-a", "signerAddress": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1", "committed": true, "revealed": true, "vote": "Down", "confidence": 0.54, "rationale": "Flat momentum, slight downside skew in the order book." },
+      { "methodology": "ai-b", "signerAddress": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2", "committed": false, "revealed": false }
+    ],
+    "execution": null,
+    "settlement": { "status": "not-applicable", "payoutNote": "No trade fired — threshold not met." }
+  },
+  {
+    "windowId": "0xde07de07de07de07de07de07de07de07de07de07de07de07de07de07de07de07",
+    "asset": "BTC",
+    "demoLabel": "DEMO — historical window",
+    "threshold": 2,
+    "startOffsetSeconds": -4800,
+    "commitPeriodSeconds": 300,
+    "revealPeriodSeconds": 300,
+    "outcome": "Up",
+    "signals": [
+      { "methodology": "quant", "signerAddress": "0xa0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0", "committed": true, "revealed": true, "vote": "Up", "confidence": 0.64, "rationale": "Strong positive momentum, edge well above threshold." },
+      { "methodology": "ai-a", "signerAddress": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1", "committed": true, "revealed": true, "vote": "Up", "confidence": 0.7, "rationale": "Confirmed breakout with rising volume." },
+      { "methodology": "ai-b", "signerAddress": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2", "committed": true, "revealed": true, "vote": "Up", "confidence": 0.61, "rationale": "Aligned with both other reads; no contrary evidence found." }
+    ],
+    "execution": { "dreamdexOrderId": "104768", "dreamdexTxHash": "0xf00d04f00d04f00d04f00d04f00d04f00d04f00d04f00d04f00d04f00d04f00d" },
+    "settlement": { "status": "voided", "payoutNote": "Oracle did not answer within the settlement window — voidExpired() refunded both sides at 0.5/0.5." }
+  },
+  {
+    "windowId": "0xde08de08de08de08de08de08de08de08de08de08de08de08de08de08de08de08",
+    "asset": "BTC",
+    "demoLabel": "DEMO — historical window",
+    "threshold": 2,
+    "startOffsetSeconds": -5700,
+    "commitPeriodSeconds": 300,
+    "revealPeriodSeconds": 300,
+    "outcome": "Down",
+    "signals": [
+      { "methodology": "quant", "signerAddress": "0xa0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0", "committed": true, "revealed": true, "vote": "Down", "confidence": 0.57, "rationale": "Negative momentum, spot below strike." },
+      { "methodology": "ai-a", "signerAddress": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1", "committed": true, "revealed": true, "vote": "Down", "confidence": 0.62, "rationale": "Sell pressure into the close, no reversal signal." },
+      { "methodology": "ai-b", "signerAddress": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2", "committed": true, "revealed": true, "vote": "Down", "confidence": 0.59, "rationale": "Consistent with the broader downtrend on the longer lookback." }
+    ],
+    "execution": { "dreamdexOrderId": "104741", "dreamdexTxHash": "0xf00d05f00d05f00d05f00d05f00d05f00d05f00d05f00d05f00d05f00d05f00d" },
+    "settlement": { "status": "resolved-won", "payoutNote": "Settled Down. Position paid out in full." }
+  },
+  {
+    "windowId": "0xde09de09de09de09de09de09de09de09de09de09de09de09de09de09de09de09",
+    "asset": "BTC",
+    "demoLabel": "DEMO — historical window",
+    "threshold": 2,
+    "startOffsetSeconds": -6600,
+    "commitPeriodSeconds": 300,
+    "revealPeriodSeconds": 300,
+    "outcome": "NoConsensus",
+    "signals": [
+      { "methodology": "quant", "signerAddress": "0xa0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0", "committed": true, "revealed": true, "vote": "Down", "confidence": 0.5, "rationale": "Edge at the noise floor." },
+      { "methodology": "ai-a", "signerAddress": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1", "committed": true, "revealed": true, "vote": "Up", "confidence": 0.52, "rationale": "Weak upside skew, low conviction." },
+      { "methodology": "ai-b", "signerAddress": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2", "committed": true, "revealed": false }
+    ],
+    "execution": null,
+    "settlement": { "status": "not-applicable", "payoutNote": "No trade fired — threshold not met." }
+  },
+  {
+    "windowId": "0xde0ade0ade0ade0ade0ade0ade0ade0ade0ade0ade0ade0ade0ade0ade0ade0a",
+    "asset": "BTC",
+    "demoLabel": "DEMO — historical window",
+    "threshold": 2,
+    "startOffsetSeconds": -7500,
+    "commitPeriodSeconds": 300,
+    "revealPeriodSeconds": 300,
+    "outcome": "Up",
+    "signals": [
+      { "methodology": "quant", "signerAddress": "0xa0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0", "committed": true, "revealed": true, "vote": "Up", "confidence": 0.6, "rationale": "Positive edge, momentum confirmed over two candles." },
+      { "methodology": "ai-a", "signerAddress": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1", "committed": true, "revealed": true, "vote": "Up", "confidence": 0.65, "rationale": "Trend continuation, volume supportive." },
+      { "methodology": "ai-b", "signerAddress": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2", "committed": true, "revealed": true, "vote": "Down", "confidence": 0.5, "rationale": "Mild overbought read; low conviction dissent." }
+    ],
+    "execution": { "dreamdexOrderId": "104702", "dreamdexTxHash": "0xf00d01f00d01f00d01f00d01f00d01f00d01f00d01f00d01f00d01f00d02f00d" },
+    "settlement": { "status": "resolved-won", "payoutNote": "Settled Up. Position paid out in full." }
+  },
+  {
+    "windowId": "0xde0bde0bde0bde0bde0bde0bde0bde0bde0bde0bde0bde0bde0bde0bde0bde0b",
+    "asset": "BTC",
+    "demoLabel": "DEMO — historical window",
+    "threshold": 2,
+    "startOffsetSeconds": -8400,
+    "commitPeriodSeconds": 300,
+    "revealPeriodSeconds": 300,
+    "outcome": "Down",
+    "signals": [
+      { "methodology": "quant", "signerAddress": "0xa0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0", "committed": true, "revealed": true, "vote": "Down", "confidence": 0.55, "rationale": "Negative edge, modest momentum." },
+      { "methodology": "ai-a", "signerAddress": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1", "committed": true, "revealed": true, "vote": "Down", "confidence": 0.6, "rationale": "Order book skew toward asks into window close." },
+      { "methodology": "ai-b", "signerAddress": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2", "committed": true, "revealed": true, "vote": "Down", "confidence": 0.58, "rationale": "Confirms the downtrend seen on the 1h lookback." }
+    ],
+    "execution": { "dreamdexOrderId": "104688", "dreamdexTxHash": "0xf00d02f00d02f00d02f00d02f00d02f00d02f00d02f00d02f00d02f00d01f00d" },
+    "settlement": { "status": "resolved-lost", "payoutNote": "Settled Up. Position paid out 0." }
+  }
+]

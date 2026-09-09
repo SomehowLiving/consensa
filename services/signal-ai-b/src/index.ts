@@ -1,0 +1,133 @@
+// signal-ai-b — the mean-reversion-analyst leg of Consensa's 3-signal
+// consensus. Structurally mirrors signal-ai-a/src/index.ts (see that file's
+// header for the shared design rationale) — the judgment lives entirely in
+// ./model.ts, which is deliberately NOT shared with signal-ai-a.
+
+import { createExchange, loadConfig as loadEcConfig, shutdown as shutdownEc } from "@dreamdex-bot-kit/ec-core";
+import { ConsensusVotingSigner, PendingRevealStore, Vote, hashVote, randomSalt, somniaChain, SpotHistory, type WindowId } from "@consensa/shared";
+import { loadSignalAiBConfig } from "./config.js";
+import { computeAiVote, type ModelContext } from "./model.js";
+import { selectCurrentBtcWindow, type BtcWindow } from "./window.js";
+
+const log = (s: string) => console.log(`${new Date().toISOString()} [signal-ai-b] ${s}`);
+
+async function computeVote(cfg: ReturnType<typeof loadSignalAiBConfig>, history: SpotHistory, w: BtcWindow): Promise<Vote | null> {
+  const now = Date.now();
+  const mom = history.momentum(now);
+  if (!mom) {
+    log("warming up spot history — no vote this cycle");
+    return null;
+  }
+
+  const ctx: ModelContext = {
+    asset: "BTC",
+    spot: mom.spot,
+    recentReturnPct: mom.r,
+    realizedVolPct: history.volatility(),
+    referencePrice: w.reference?.price ?? null,
+    referenceKind: w.reference?.kind ?? null,
+    timeToExpiryMinutes: w.expiryMs === null ? null : (w.expiryMs - now) / 60_000,
+  };
+
+  const call = await computeAiVote(cfg, ctx);
+  if (!call) {
+    log("model produced no usable call this cycle — sitting out (fail closed)");
+    return null;
+  }
+
+  log(`${w.market.symbol}: ${call.vote} (confidence=${call.confidence.toFixed(2)}) — ${call.rationale}`);
+  return call.vote === "Up" ? Vote.Up : Vote.Down;
+}
+
+async function tryReveal(cv: ConsensusVotingSigner, store: PendingRevealStore, windowId: WindowId): Promise<void> {
+  const pending = store.get(windowId);
+  if (!pending) return;
+  const w = await cv.getWindow(windowId);
+  if (w.outcome !== 0) {
+    log(`window ${windowId} already resolved — dropping local pending entry`);
+    store.delete(windowId);
+    return;
+  }
+  if (!(await cv.revealPhaseOpen(windowId))) return;
+  try {
+    const hash = await cv.reveal(windowId, pending.vote, pending.salt);
+    await cv.waitForReceipt(hash);
+    log(`revealed ${Vote[pending.vote]} for window ${windowId} (tx ${hash})`);
+    store.delete(windowId);
+  } catch (e) {
+    log(`reveal failed for window ${windowId}: ${(e as Error).message}`);
+  }
+}
+
+async function main() {
+  const cfg = loadSignalAiBConfig();
+
+  const ecCtx = createExchange({ withSigner: false });
+  const ecConfig = loadEcConfig();
+  if (ecConfig.network !== cfg.NETWORK) {
+    throw new Error(`NETWORK mismatch: signal-ai-b says "${cfg.NETWORK}" but ec-core resolved "${ecConfig.network}".`);
+  }
+  if (!ecConfig.priceFeed) {
+    throw new Error("No DreamDEX price-feed configured. See docs/dreamdex.md.");
+  }
+
+  const chain = somniaChain(cfg.NETWORK, cfg.RPC_URL);
+  const rpcUrl = cfg.RPC_URL ?? chain.rpcUrls.default.http[0]!;
+  const cv = new ConsensusVotingSigner({ chain, rpcUrl, address: cfg.CONSENSUS_VOTING_ADDRESS, privateKey: cfg.SIGNER_AI_B_KEY });
+  const store = new PendingRevealStore(cfg.STATE_FILE);
+  const history = new SpotHistory(cfg.AI_B_MOMENTUM_WINDOW_MS, cfg.AI_B_MAX_SPOT_AGE_MS, cfg.AI_B_VOL_WINDOW_MS);
+
+  log(`up as ${cv.signerAddress} on ${cfg.NETWORK} · consensusVoting=${cfg.CONSENSUS_VOTING_ADDRESS} · model=${cfg.AI_B_MODEL}`);
+
+  let stop = false;
+  process.on("SIGINT", () => (stop = true));
+  process.on("SIGTERM", () => (stop = true));
+
+  while (!stop) {
+    try {
+      for (const pending of store.all()) {
+        await tryReveal(cv, store, pending.windowId);
+      }
+
+      const px = await ecCtx.exchange.fetchPrice("BTC");
+      if (px && px.price > 0) history.record({ price: px.price, at: px.timestamp });
+
+      const w = await selectCurrentBtcWindow(ecCtx, px?.price ?? 0);
+      if (!w) {
+        log("no actionable BTC window right now");
+      } else if (!store.get(w.windowId)) {
+        const vote = await computeVote(cfg, history, w);
+        if (vote !== null) {
+          const salt = randomSalt();
+          const commitHash = hashVote(w.windowId, cv.signerAddress, vote, salt);
+          try {
+            const hash = await cv.commit(w.windowId, commitHash);
+            await cv.waitForReceipt(hash);
+            store.set({ windowId: w.windowId, vote, salt });
+            log(`committed ${Vote[vote]} for window ${w.windowId} (tx ${hash})`);
+          } catch (e) {
+            const msg = (e as Error).message;
+            if (msg.includes("AlreadyCommitted")) log(`window ${w.windowId} already committed on-chain — nothing to do`);
+            else log(`commit failed for window ${w.windowId}: ${msg}`);
+          }
+        }
+      }
+    } catch (e) {
+      log(`cycle error: ${(e as Error).message}`);
+    }
+
+    if (stop) break;
+    await new Promise((r) => setTimeout(r, cfg.POLL_INTERVAL_MS));
+  }
+
+  await shutdownEc(ecCtx);
+  log("stopped");
+}
+
+main().then(
+  () => process.exit(0),
+  (e) => {
+    console.error(e);
+    process.exit(1);
+  },
+);

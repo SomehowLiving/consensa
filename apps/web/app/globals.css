@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background-color: #05070a;
+  color: #e7ecf1;
+}
+
+::selection {
+  background: #ff9f1c;
+  color: #05070a;
+}
+
+/* Thin, terminal-appropriate scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #26313f #0a0e14;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: #0a0e14;
+}
+*::-webkit-scrollbar-thumb {
+  background: #26313f;
+  border-radius: 4px;
+}
+
+@keyframes pulse-live {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+.live-dot {
+  animation: pulse-live 1.6s ease-in-out infinite;
+}

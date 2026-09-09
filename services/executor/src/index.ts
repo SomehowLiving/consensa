@@ -1,0 +1,174 @@
+// executor — watches ConsensusVoting for resolved windows and, on a real
+// Up/Down consensus, places the corresponding DreamDEX Event Contract order
+// via @dreamdex-bot-kit/ec-core, then records the result back on
+// ConsensusVoting for the audit trail. Also runs the claim-sweep loop
+// (`maybeClaim`) every cycle, since DreamDEX positions are claimed, not
+// received — a bot that never sweeps has its balance stuck across dozens of
+// resolved markets while its wallet reads near zero (docs/dreamdex.md §5).
+//
+// Unlike the three signal services, this process DOES sign DreamDEX
+// transactions — see ./config.ts's header and docs/security.md §1 for why
+// this is a single hot key with no owner/operator split on the Event
+// Contracts path (corrected from an earlier, wrong assumption that
+// DreamDEX's spot-only split-key model applied here).
+
+import {
+  createExchange,
+  loadConfig as loadEcConfig,
+  shutdown as shutdownEc,
+  marketOnchain,
+  maybeClaim,
+  placeLimit,
+  type EcContext,
+} from "@dreamdex-bot-kit/ec-core";
+import { ConsensusVotingSigner, Outcome, consensusVotingAbi, somniaChain } from "@consensa/shared";
+import { loadExecutorConfig, type ExecutorConfig } from "./config.js";
+import { findMarketByWindowId, hasHeadroom } from "./market.js";
+import { ExecutorStore } from "./store.js";
+
+const log = (s: string) => console.log(`${new Date().toISOString()} [executor] ${s}`);
+
+async function tryExecuteWindow(
+  ecCtx: EcContext,
+  cv: ConsensusVotingSigner,
+  cfg: ExecutorConfig,
+  windowId: `0x${string}`,
+): Promise<void> {
+  const w = await cv.getWindow(windowId);
+
+  if (w.outcome === Outcome.NoConsensus) {
+    log(`window ${windowId}: NoConsensus — no trade, nothing to record on-chain`);
+    return;
+  }
+  if (w.outcome === Outcome.Pending) return; // not actually resolved yet
+
+  const resolvedMarket = await findMarketByWindowId(ecCtx, windowId);
+  if (!resolvedMarket) {
+    log(`window ${windowId}: resolved ${Outcome[w.outcome]} but its DreamDEX market can no longer be found ` +
+      `(likely expired/locked before execution) — logging as an unexecuted, honestly-reported timing failure, not fabricating a record`);
+    return;
+  }
+  if (!hasHeadroom(resolvedMarket, cfg.MIN_HEADROOM_SEC)) {
+    log(`window ${windowId}: resolved ${Outcome[w.outcome]} but too little time remains before expiry ` +
+      `(< ${cfg.MIN_HEADROOM_SEC}s headroom) — skipping rather than risking a rejected/late order`);
+    return;
+  }
+
+  const onchain = await marketOnchain(ecCtx, resolvedMarket.market);
+  if (!onchain || onchain.status !== 1 /* Trading */) {
+    log(`window ${windowId}: market is not in Trading status on-chain — skipping`);
+    return;
+  }
+
+  const outcomeLeg = w.outcome === Outcome.Up ? "YES" : "NO";
+  const result = await placeLimit(ecCtx, {
+    market: resolvedMarket.market,
+    onchain,
+    outcome: outcomeLeg,
+    side: "buy",
+    price: 0.99, // aggressive IOC price so it crosses — see dreamdex-bot-kit's lifecycle.mjs example
+    size: cfg.TRADE_SIZE,
+    type: "ioc",
+  });
+
+  if (!result.hash) {
+    log(`window ${windowId}: placeLimit returned no transaction hash (size snapped to 0 or order expired before send) — not recording an execution`);
+    return;
+  }
+
+  log(`window ${windowId}: placed ${outcomeLeg} buy, filled ${result.filled}/${result.size} @ ${result.price} (tx ${result.hash})`);
+
+  const recordHash = await cv.recordExecution(windowId, result.orderId ?? 0n, result.hash as `0x${string}`);
+  await cv.waitForReceipt(recordHash);
+  log(`window ${windowId}: recorded execution on ConsensusVoting (tx ${recordHash})`);
+}
+
+async function main() {
+  const cfg = loadExecutorConfig();
+
+  const ecCtx = createExchange({ withSigner: true });
+  const ecConfig = loadEcConfig();
+  if (ecConfig.network !== cfg.NETWORK) {
+    throw new Error(`NETWORK mismatch: executor says "${cfg.NETWORK}" but ec-core resolved "${ecConfig.network}".`);
+  }
+  if (!ecCtx.canTrade) {
+    throw new Error("PRIVATE_KEY is not set — executor cannot trade without it (see ./config.ts header).");
+  }
+
+  const chain = somniaChain(cfg.NETWORK, cfg.RPC_URL);
+  const rpcUrl = cfg.RPC_URL ?? chain.rpcUrls.default.http[0]!;
+  const cv = new ConsensusVotingSigner({
+    chain,
+    rpcUrl,
+    address: cfg.CONSENSUS_VOTING_ADDRESS,
+    // NOTE: ConsensusVotingSigner needs its OWN private key to sign
+    // recordExecution — it must be the SAME underlying key as ec-core's
+    // PRIVATE_KEY (the `EXECUTOR_ADDRESS` env var above exists precisely so
+    // this can be asserted at startup, immediately below), since the
+    // contract's `onlyExecutor` modifier checks against one specific address.
+    privateKey: process.env.PRIVATE_KEY as `0x${string}`,
+  });
+
+  if (cv.signerAddress.toLowerCase() !== cfg.EXECUTOR_ADDRESS.toLowerCase()) {
+    throw new Error(
+      `EXECUTOR_ADDRESS (${cfg.EXECUTOR_ADDRESS}) does not match the address derived from PRIVATE_KEY ` +
+        `(${cv.signerAddress}). ConsensusVoting.recordExecution will revert NotExecutor for this key — fix .env.`,
+    );
+  }
+
+  const store = new ExecutorStore(cfg.STATE_FILE);
+  log(`up as ${cv.signerAddress} on ${cfg.NETWORK} · consensusVoting=${cfg.CONSENSUS_VOTING_ADDRESS}`);
+
+  let stop = false;
+  process.on("SIGINT", () => (stop = true));
+  process.on("SIGTERM", () => (stop = true));
+
+  while (!stop) {
+    try {
+      const resolvedLogs = await cv.client.getContractEvents({
+        address: cv.address,
+        abi: consensusVotingAbi,
+        eventName: "Resolved",
+        fromBlock: store.getLastBlock(),
+        toBlock: "latest",
+      });
+
+      let highestSeen = store.getLastBlock();
+      for (const l of resolvedLogs) {
+        const windowId = l.args.windowId as `0x${string}` | undefined;
+        if (l.blockNumber && l.blockNumber >= highestSeen) highestSeen = l.blockNumber + 1n;
+        if (!windowId || store.isProcessed(windowId)) continue;
+
+        try {
+          await tryExecuteWindow(ecCtx, cv, cfg, windowId);
+          store.markProcessed(windowId);
+        } catch (e) {
+          // Deliberately NOT marked processed — retry next cycle. A window
+          // whose market simply isn't tradable anymore (handled above,
+          // return not throw) is different from a transient error here
+          // (RPC hiccup, gas spike) worth retrying.
+          log(`window ${windowId}: execution attempt failed, will retry next cycle: ${(e as Error).message}`);
+        }
+      }
+      store.setLastBlock(highestSeen);
+
+      await maybeClaim(ecCtx, { verbose: false });
+    } catch (e) {
+      log(`cycle error: ${(e as Error).message}`);
+    }
+
+    if (stop) break;
+    await new Promise((r) => setTimeout(r, cfg.POLL_INTERVAL_MS));
+  }
+
+  await shutdownEc(ecCtx);
+  log("stopped");
+}
+
+main().then(
+  () => process.exit(0),
+  (e) => {
+    console.error(e);
+    process.exit(1);
+  },
+);

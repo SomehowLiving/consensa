@@ -1,0 +1,47 @@
+{
+  "windowId": "0xde03de03de03de03de03de03de03de03de03de03de03de03de03de03de03de03",
+  "asset": "BTC",
+  "scenario": "disagreement",
+  "demoLabel": "DEMO — genuine disagreement, no trade fired",
+  "threshold": 2,
+  "startOffsetSeconds": -900,
+  "commitPeriodSeconds": 300,
+  "revealPeriodSeconds": 300,
+  "outcome": "NoConsensus",
+  "signals": [
+    {
+      "methodology": "quant",
+      "signerAddress": "0xa0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+      "committed": true,
+      "commitTxHash": "0xa0c1a0c1a0c1a0c1a0c1a0c1a0c1a0c1a0c1a0c1a0c1a0c1a0c1a0c1a0c1a0c1",
+      "revealed": true,
+      "vote": "Up",
+      "revealTxHash": "0xa0e2a0e2a0e2a0e2a0e2a0e2a0e2a0e2a0e2a0e2a0e2a0e2a0e2a0e2a0e2a0e2",
+      "confidence": 0.52,
+      "rationale": "Spot is within 0.1% of strike — momentum is flat. Edge barely clears the formula's minimum threshold."
+    },
+    {
+      "methodology": "ai-a",
+      "signerAddress": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "committed": true,
+      "commitTxHash": "0xb1c1b1c1b1c1b1c1b1c1b1c1b1c1b1c1b1c1b1c1b1c1b1c1b1c1b1c1b1c1b1c1",
+      "revealed": true,
+      "vote": "Down",
+      "revealTxHash": "0xb1e2b1e2b1e2b1e2b1e2b1e2b1e2b1e2b1e2b1e2b1e2b1e2b1e2b1e2b1e2b1e2",
+      "confidence": 0.58,
+      "rationale": "Choppy, low-momentum window with a slightly heavier sell-side book in the last few minutes."
+    },
+    {
+      "methodology": "ai-b",
+      "signerAddress": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+      "committed": true,
+      "commitTxHash": "0xc2c1c2c1c2c1c2c1c2c1c2c1c2c1c2c1c2c1c2c1c2c1c2c1c2c1c2c1c2c1c2c1",
+      "revealed": false
+    }
+  ],
+  "execution": null,
+  "settlement": {
+    "status": "not-applicable",
+    "payoutNote": "No trade fired — threshold (2-of-3) was not met. This is a designed safety outcome, not a failure."
+  }
+}
