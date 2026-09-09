@@ -17,53 +17,74 @@ interface SignalCardProps {
 export function SignalCard({ signal }: SignalCardProps) {
   const meta = SIGNAL_META[signal.methodology];
 
-  const statusLabel = signal.revealed
-    ? "Revealed"
-    : signal.committed
-    ? "Committed — hidden until reveal"
-    : "Awaiting commit";
-
-  const statusColor = signal.revealed ? "text-teal-300" : signal.committed ? "text-amber-400" : "text-ink-400";
+  const statusLabel = signal.revealed ? "Revealed" : signal.committed ? "Committed" : "Awaiting commit";
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-ink-700 bg-ink-900/80 p-4 shadow-panel">
-      <div className="flex items-start justify-between">
+    <div className="flex flex-col rounded-card border border-line bg-surface shadow-card">
+      <div className="flex items-start justify-between gap-3 px-4 pb-3 pt-4">
         <div>
-          <div className="font-display text-lg text-ink-100">{meta.label}</div>
-          <div className="text-xs text-ink-400">{meta.description}</div>
+          <div className="text-sm font-medium text-ink">{meta.label}</div>
+          <div className="mt-0.5 text-xs text-ink-faint">{meta.description}</div>
         </div>
-        <span className={`shrink-0 font-mono text-[10px] uppercase tracking-wide ${statusColor}`}>{statusLabel}</span>
+        <StatusPill label={statusLabel} tone={signal.revealed ? "done" : signal.committed ? "pending" : "idle"} />
       </div>
 
-      <div className="flex items-baseline gap-2">
+      <div className="px-4 pb-4">
         {signal.revealed && signal.vote ? (
-          <span
-            className={[
-              "rounded px-3 py-1 font-mono text-sm font-bold uppercase tracking-wide",
-              signal.vote === "Up" ? "bg-up/15 text-up" : "bg-down/15 text-down",
-            ].join(" ")}
-          >
-            {signal.vote}
-          </span>
+          <div className="flex items-baseline gap-2.5">
+            <span
+              className={[
+                "inline-flex items-center rounded-full px-3 py-1 text-sm font-semibold",
+                signal.vote === "Up" ? "bg-up/10 text-up" : "bg-down/10 text-down",
+              ].join(" ")}
+            >
+              {signal.vote}
+            </span>
+            {signal.confidence !== undefined && (
+              <span className="text-xs text-ink-muted">{formatConfidence(signal.confidence)} confidence</span>
+            )}
+          </div>
         ) : (
-          <span className="rounded border border-dashed border-ink-600 px-3 py-1 font-mono text-sm text-ink-500">
-            {signal.committed ? "hash committed — not yet human-readable" : "no commitment yet"}
-          </span>
+          <div className="rounded-lg border border-dashed border-line-2 px-3 py-2.5 text-xs text-ink-faint">
+            {signal.committed ? "Hash committed — hidden until reveal" : "No commitment yet"}
+          </div>
         )}
-        {signal.confidence !== undefined && signal.revealed && (
-          <span className="font-mono text-xs text-ink-400">confidence {formatConfidence(signal.confidence)}</span>
+
+        {signal.rationale && signal.revealed && (
+          <p className="mt-3 border-l-2 border-line-2 pl-3 text-xs leading-relaxed text-ink-muted">
+            {signal.rationale}
+          </p>
         )}
       </div>
 
-      {signal.rationale && signal.revealed && (
-        <p className="text-xs italic leading-snug text-ink-300">&ldquo;{signal.rationale}&rdquo;</p>
-      )}
-
-      <div className="mt-auto space-y-1 border-t border-ink-800 pt-2 font-mono text-[10px] text-ink-500">
-        <div>signer: {formatAddress(signal.signerAddress)}</div>
-        {signal.commitTxHash && <div>commit tx: {formatTxHash(signal.commitTxHash)}</div>}
-        {signal.revealTxHash && <div>reveal tx: {formatTxHash(signal.revealTxHash)}</div>}
+      <div className="mt-auto space-y-1 border-t border-line px-4 py-3 font-mono text-2xs text-ink-faint">
+        <div className="flex justify-between gap-2">
+          <span>Signer</span>
+          <span>{formatAddress(signal.signerAddress)}</span>
+        </div>
+        {signal.commitTxHash && (
+          <div className="flex justify-between gap-2">
+            <span>Commit</span>
+            <span>{formatTxHash(signal.commitTxHash)}</span>
+          </div>
+        )}
+        {signal.revealTxHash && (
+          <div className="flex justify-between gap-2">
+            <span>Reveal</span>
+            <span>{formatTxHash(signal.revealTxHash)}</span>
+          </div>
+        )}
       </div>
     </div>
   );
+}
+
+function StatusPill({ label, tone }: { label: string; tone: "idle" | "pending" | "done" }) {
+  const toneClasses = {
+    idle: "text-ink-faint",
+    pending: "text-live",
+    done: "text-accent",
+  }[tone];
+
+  return <span className={`shrink-0 text-2xs font-medium uppercase tracking-wide ${toneClasses}`}>{label}</span>;
 }

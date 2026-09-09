@@ -40,26 +40,41 @@ const log = (s: string) => console.log(`${new Date().toISOString()} [executor] $
 /// service for the first time against live testnet: a naive single-shot
 /// `fromBlock: 0n, toBlock: "latest"` call fails outright the moment more
 /// than 1000 blocks have passed since genesis — which, on a chain this fast,
-/// is a matter of minutes, not days. This walks FORWARD from `fromBlock` in
-/// ≤1000-block chunks instead of a single unbounded call.
+/// is a matter of minutes, not days. Chunks are fetched with bounded
+/// concurrency, not one at a time — a second real bug found while verifying
+/// the frontend's identical helper (apps/web/lib/chunkedLogs.ts) live:
+/// sequential chunk fetches measured ~1.1s each against Somnia's RPC, so a
+/// restart after any real downtime (more than ~1000 blocks, i.e. a few
+/// minutes on this chain) would fall further behind every cycle it spent
+/// catching up serially.
+const CHUNK_SIZE = 999n;
+const MAX_CONCURRENCY = 12;
 type ResolvedLogs = GetContractEventsReturnType<typeof consensusVotingAbi, "Resolved">;
 
 async function getResolvedLogsChunked(cv: ConsensusVotingSigner, fromBlock: bigint): Promise<ResolvedLogs> {
   const latest = await cv.client.getBlockNumber();
-  const CHUNK = 999n;
+
+  const ranges: { from: bigint; to: bigint }[] = [];
+  for (let start = fromBlock; start <= latest; start += CHUNK_SIZE + 1n) {
+    const end = start + CHUNK_SIZE < latest ? start + CHUNK_SIZE : latest;
+    ranges.push({ from: start, to: end });
+  }
+
   const all: ResolvedLogs = [];
-  let start = fromBlock;
-  while (start <= latest) {
-    const end = start + CHUNK < latest ? start + CHUNK : latest;
-    const logs = await cv.client.getContractEvents({
-      address: cv.address,
-      abi: consensusVotingAbi,
-      eventName: "Resolved",
-      fromBlock: start,
-      toBlock: end,
-    });
-    all.push(...logs);
-    start = end + 1n;
+  for (let i = 0; i < ranges.length; i += MAX_CONCURRENCY) {
+    const batch = ranges.slice(i, i + MAX_CONCURRENCY);
+    const results = await Promise.all(
+      batch.map((r) =>
+        cv.client.getContractEvents({
+          address: cv.address,
+          abi: consensusVotingAbi,
+          eventName: "Resolved",
+          fromBlock: r.from,
+          toBlock: r.to,
+        }),
+      ),
+    );
+    for (const logs of results) all.push(...logs);
   }
   return all;
 }

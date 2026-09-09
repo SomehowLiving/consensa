@@ -1,9 +1,10 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { CONSENSUS_VOTING_ADDRESS, POLL_INTERVAL_MS, isContractConfigured, type AssetSymbol } from "../config";
+import { CONSENSUS_VOTING_ADDRESS, CONSENSUS_VOTING_DEPLOY_BLOCK, POLL_INTERVAL_MS, isContractConfigured, type AssetSymbol } from "../config";
 import { publicClient } from "../publicClient";
 import { CONSENSUS_VOTING_ABI } from "../abi";
+import { getContractEventsChunked } from "../chunkedLogs";
 import { outcomeFromChain, voteFromChain, SIGNAL_ORDER, type SignalCardState, type WindowView } from "../types";
 
 const CONTRACT = {
@@ -56,12 +57,11 @@ export function useChainWindow(windowId: `0x${string}` | null, asset: AssetSymbo
             // The vote itself isn't stored per-signer in contract storage
             // (only aggregate upVotes/downVotes) — it's only attributable
             // via the `Revealed` event log. Cheap here: at most 3 signers.
-            const logs = await publicClient.getContractEvents({
+            const logs = await getContractEventsChunked({
               ...CONTRACT,
               eventName: "Revealed",
               args: { windowId, signer: addr },
-              fromBlock: 0n,
-              toBlock: "latest",
+              fromBlock: CONSENSUS_VOTING_DEPLOY_BLOCK,
             });
             const last = logs[logs.length - 1];
             if (last && "vote" in last.args && last.args.vote !== undefined) {

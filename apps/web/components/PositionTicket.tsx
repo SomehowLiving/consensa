@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ExecutionInfo, OutcomeName, SettlementInfo } from "@/lib/types";
 import { formatTxHash } from "@/lib/format";
+import { ArrowUpRightIcon } from "./icons";
 
 interface PositionTicketProps {
   windowId: string;
@@ -25,32 +26,33 @@ export function PositionTicket({ windowId, outcome, execution, settlement, isDem
   if (!execution) return null;
 
   return (
-    <div className="rounded-lg border border-teal-600/50 bg-teal-500/5 p-4">
-      <div className="mb-2 flex items-center justify-between">
-        <span className="font-mono text-[10px] uppercase tracking-widest text-teal-300">Position ticket</span>
+    <div className="rounded-card border border-line bg-surface p-4 shadow-card">
+      <div className="mb-3 flex items-center justify-between">
+        <span className="text-2xs font-medium uppercase tracking-wide text-ink-faint">Position ticket</span>
         {settlement && (
-          <span className="rounded bg-ink-800 px-2 py-0.5 font-mono text-[10px] text-ink-300">
+          <span className="rounded-full bg-surface2 px-2.5 py-1 text-2xs text-ink-muted">
             {SETTLEMENT_LABEL[settlement.status]}
           </span>
         )}
       </div>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="font-display text-lg text-ink-100">
-            Direction: <span className={outcome === "Up" ? "text-up" : "text-down"}>{outcome}</span>
+          <div className="text-base font-medium text-ink">
+            Direction <span className={outcome === "Up" ? "text-up" : "text-down"}>{outcome}</span>
           </div>
-          <div className="font-mono text-xs text-ink-400">
-            DreamDEX order #{execution.dreamdexOrderId.toString()} · tx {formatTxHash(execution.dreamdexTxHash)}
+          <div className="mt-0.5 font-mono text-2xs text-ink-faint">
+            DreamDEX order #{execution.dreamdexOrderId.toString()} · {formatTxHash(execution.dreamdexTxHash)}
           </div>
         </div>
         <Link
           href={`/window/${windowId}${isDemo ? "?demo=1" : ""}`}
-          className="rounded border border-ink-600 px-3 py-1.5 font-mono text-xs text-ink-200 transition hover:border-teal-500 hover:text-teal-200"
+          className="inline-flex items-center gap-1 rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-line-2 hover:text-ink"
         >
-          View audit trail →
+          View audit trail
+          <ArrowUpRightIcon className="h-3 w-3" />
         </Link>
       </div>
-      {settlement?.payoutNote && <p className="mt-2 text-xs text-ink-400">{settlement.payoutNote}</p>}
+      {settlement?.payoutNote && <p className="mt-3 text-xs text-ink-muted">{settlement.payoutNote}</p>}
     </div>
   );
 }

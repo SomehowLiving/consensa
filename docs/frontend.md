@@ -1,6 +1,10 @@
 # Frontend Layer
 
-Status: living document, describing `apps/web` — a Next.js 15 (App Router) dashboard. Verified as of this writing: `pnpm run typecheck` passes with zero errors, and `npm run build` produces a clean production build (`/`, `/_not-found`, `/window/[windowId]` — the last correctly dynamic, not statically prerendered). Not yet verified: real behavior against a live testnet deployment, since none exists yet (`isContractConfigured` is false until `NEXT_PUBLIC_CONSENSUS_VOTING_ADDRESS` is set) — demo mode (§5) is fully working today and is how this app should be evaluated before a contract is deployed.
+Status: living document, describing `apps/web` — a Next.js 15 (App Router) dashboard. **Verified live against the real deployed contract** (`0x70E06FCf44dF8fFD22e010Cf6629dc116Df12969` on Shannon testnet, hard-defaulted in `lib/config.ts` so this works with zero env setup): typechecks cleanly, produces a clean `next build`, and — driven with a real headless-Chromium session, not just curl — correctly renders actual on-chain history, including the genuine disagreement window `0x...18075` (quant Up, both AI legs Down, correctly tallied and displayed). See §13 for the two real bugs this live verification pass found and fixed, and the visual redesign in §14.
+
+## 0. Visual design
+
+Redesigned 2026-09-09 away from an earlier dark "trading-terminal" aesthetic toward a restrained, light-first, modern-product look — no icon library (a handful of hand-drawn inline SVGs in `components/icons.tsx` instead), no emoji, Geist Sans/Mono (`geist` npm package, via `next/font`) for typography, and a small deliberate palette (one indigo brand accent, one amber "live" accent, desaturated green/red for Up/Down) defined as CSS custom properties in `app/globals.css` so light/dark mode is one variable flip (`prefers-color-scheme`) rather than a `dark:` class on every element. See §14 for the full token list.
 
 ## 1. Responsibility
 
@@ -68,7 +72,32 @@ None beyond React Query's own dev-tools-visible cache state and standard browser
 
 ## 10. Scalability considerations
 
-A single contract, a single active window at a time, and event-log scans with `fromBlock: 0n` (`useLatestWindowId`, `useChainAuditLog`) — fine at hackathon scale (one contract, days of history at most) but will need a real indexer or a narrower block-range strategy the moment window history grows large enough that scanning from genesis every poll becomes slow (see `docs/database.md` for the analogous backend-side trigger condition).
+Event-log scans (`useLatestWindowId`, `useChainAuditLog`, `useChainWindow`) start at `CONSENSUS_VOTING_DEPLOY_BLOCK` (`lib/config.ts`), not genesis — **a real bug, not a hypothetical**: this app originally scanned from `fromBlock: 0n`, which against Somnia's actual block height (~483.8M at this contract's deployment) meant walking ~484,000 1000-block chunks instead of ~35, and the page never finished loading. `lib/chunkedLogs.ts` fetches chunks with bounded concurrency (12 at a time) rather than one at a time — sequential fetching, even bounded to ~35 chunks, measured 35-75+ seconds of real wall-clock time against Somnia's RPC (≈1.1s/chunk); parallelized, the same scan completes in ~12-13 seconds. That's still not instant — a growing block range will keep making this slower over the contract's lifetime — so a real indexer or a narrower incremental-scan strategy (persist the last-seen block client-side, like `services/executor`'s `ExecutorStore` does server-side) is the next step once this matters more than it does at hackathon scale (see `docs/database.md` for the analogous backend-side trigger condition).
+
+## 13. What live verification actually found (2026-09-09)
+
+Typechecking and a clean `next build` did not catch either of these — both required actually loading the page against the live deployment with a real browser (Playwright, headless Chromium; no `chromium-cli` available in this environment, see the `run` skill's fallback pattern):
+
+1. **`fromBlock: 0n` against a live chain effectively hangs the page forever** (§10) — the single most important frontend bug found this session. Fixed by introducing `CONSENSUS_VOTING_DEPLOY_BLOCK` and using it as the scan floor everywhere.
+2. **Sequential chunk fetching is too slow for a live product even once bounded correctly** — 35-75+ seconds observed before parallelizing, ~12-13 seconds after. Fixed in `lib/chunkedLogs.ts` with a concurrency-capped `Promise.all` batch loop. A loading skeleton (§14) was added specifically because that remaining ~12s wait, with no visual feedback, previously showed a false "no window has been committed to yet" message — correct text for a genuinely empty state, misleading during a load in progress.
+
+Separately (not a bug, but a real operational hazard hit while iterating): running multiple `npm run dev` instances without confirming the previous one actually died left 3-4 stray `next-server` processes fighting over the same `.next` build directory, producing confusing, non-deterministic 404s and 500s that looked like application bugs but weren't. Always verify with `pgrep -af "next dev|next-server"` / `ss -ltnp | grep <port>` before concluding a dev-server-adjacent symptom is a code issue.
+
+## 14. Design tokens
+
+Defined in `app/globals.css` as RGB-triplet CSS custom properties (so Tailwind's `rgb(var(--x) / <alpha-value>)` pattern in `tailwind.config.ts` keeps opacity modifiers like `bg-accent/10` working), light by default, overridden under `prefers-color-scheme: dark`:
+
+| Token | Role |
+|---|---|
+| `canvas` | Page background (off-white light / near-black dark) |
+| `surface`, `surface2` | Card background / recessed areas (table headers, skeletons) |
+| `line`, `line2` | Default border / stronger border (dashed empty-states, dividers) |
+| `ink`, `ink-muted`, `ink-faint` | Primary / secondary / tertiary text |
+| `accent` | The one brand color — links, primary actions, focus, "revealed" status — a deep indigo, deliberately not a gradient |
+| `live` | Reserved strictly for in-progress/attention states (countdown near expiry, demo-mode banner) — never used as a second brand color |
+| `up`, `down` | Semantic vote/outcome colors — desaturated green/red, not neon |
+
+Typography: Geist Sans for UI text, Geist Mono for addresses/hashes/countdowns/tabular data (both via the `geist` npm package's `next/font` integration in `app/layout.tsx`). Icons: `components/icons.tsx` — three small hand-drawn inline SVGs (external-link arrow, wallet, download), no icon library dependency.
 
 ## 11. Integration points
 

@@ -30,14 +30,36 @@ export const CHAIN_ID = (() => {
 })();
 
 /**
- * Deployed ConsensusVoting.sol address. Deliberately allowed to be empty —
- * as of this build there is no deployed contract yet (Phase 1/2 territory).
- * Every hook that reads chain state checks `isContractConfigured` first and
- * degrades to an explicit "not configured" UI state rather than throwing or
- * silently reading garbage from the zero address.
+ * Deployed ConsensusVoting.sol address on Shannon testnet — verified live
+ * (see phases.md's 2026-09-09 update): deployed at
+ * `0x70E06FCf44dF8fFD22e010Cf6629dc116Df12969`, with a real, independently
+ * confirmed commit → reveal → resolve → execute cycle already run against it
+ * (including a genuine, non-staged disagreement in window `0x...18075`,
+ * correctly resolved and traded). Defaulting to it here means this dashboard
+ * reads real chain state out of the box, with no env setup required — set
+ * `NEXT_PUBLIC_CONSENSUS_VOTING_ADDRESS` to override (e.g. after a fresh
+ * redeploy) or to point at an empty address to force the "not configured"
+ * state for local UI work.
  */
+const DEFAULT_CONSENSUS_VOTING_ADDRESS = "0x70E06FCf44dF8fFD22e010Cf6629dc116Df12969";
+
+/**
+ * The exact block `ConsensusVoting` was deployed at (confirmed via
+ * `cast receipt` on the real deploy tx `0x9a546742...`). Every event scan in
+ * this app (`useLatestWindowId`, `useChainAuditLog`) must start here, never
+ * from block 0 — Somnia is at block ~483.8M as of this deployment, and
+ * `getContractEvents`' 1000-block-per-call cap (see lib/chunkedLogs.ts) means
+ * scanning from genesis would walk roughly 484,000 chunks instead of ~35. A
+ * real bug found by actually loading this page against the live contract:
+ * it hung indefinitely (silently, no console error) doing exactly that
+ * before this constant existed. If a redeploy changes the address, update
+ * this to that deployment's block too — a stale value only means missing a
+ * few of the earliest windows, but 0 means the page never loads real data.
+ */
+export const CONSENSUS_VOTING_DEPLOY_BLOCK = 483_827_970n;
+
 export const CONSENSUS_VOTING_ADDRESS = (process.env.NEXT_PUBLIC_CONSENSUS_VOTING_ADDRESS?.trim() ||
-  "") as `0x${string}` | "";
+  DEFAULT_CONSENSUS_VOTING_ADDRESS) as `0x${string}` | "";
 
 export const isContractConfigured = CONSENSUS_VOTING_ADDRESS.length === 42;
 

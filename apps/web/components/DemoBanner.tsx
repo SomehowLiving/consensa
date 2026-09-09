@@ -9,11 +9,10 @@ const SCENARIOS: { key: DemoScenario; label: string }[] = [
 
 export function DemoBanner({ scenario }: { scenario: DemoScenario }) {
   return (
-    <div className="border-b border-amber-600/40 bg-amber-500/10 px-4 py-2 text-xs text-amber-300">
+    <div className="border-b border-live/20 bg-live/[0.06] px-6 py-2.5 text-xs text-live">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
-        <span className="font-mono">
-          <strong className="font-semibold">DEMO MODE</strong> — fixture data, not a live contract read. See
-          docs/frontend.md for the fixture schema.
+        <span>
+          <strong className="font-semibold">Demo mode</strong> — fixture data, not a live contract read.
         </span>
         <div className="flex items-center gap-1">
           {SCENARIOS.map((s) => (
@@ -21,8 +20,8 @@ export function DemoBanner({ scenario }: { scenario: DemoScenario }) {
               key={s.key}
               href={`/?demo=1&scenario=${s.key}`}
               className={[
-                "rounded px-2 py-1 font-mono text-[11px] transition",
-                s.key === scenario ? "bg-amber-500 text-ink-950" : "border border-amber-600/50 text-amber-300 hover:bg-amber-500/20",
+                "rounded-md px-2 py-1 text-2xs font-medium transition-colors",
+                s.key === scenario ? "bg-live text-surface" : "border border-live/25 text-live hover:bg-live/10",
               ].join(" ")}
             >
               {s.label}

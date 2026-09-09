@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { ConsensusBadge } from "@/components/ConsensusBadge";
 import { PositionTicket } from "@/components/PositionTicket";
 import { SignalCard } from "@/components/SignalCard";
+import { DownloadIcon } from "@/components/icons";
 
 import { isContractConfigured } from "@/lib/config";
 import { getDemoWindowById } from "@/lib/demo/loader";
@@ -20,10 +21,6 @@ import type { WindowView } from "@/lib/types";
  * Audit trail detail page — one decision per page, per HACKATHON-STRATEGY.md's
  * "UI / UX" section: raw signal outputs, vote tally, contract call, settlement
  * result, one-click export. See docs/frontend.md "Data models".
- *
- * `?demo=1` reads the matching fixture by windowId instead of chain state —
- * every demo fixture's windowId is stable, so a link from the demo audit log
- * into this page works exactly like the live version would.
  */
 export default function WindowDetailPage({ params }: { params: Promise<{ windowId: string }> }) {
   const { windowId } = use(params);
@@ -36,70 +33,84 @@ export default function WindowDetailPage({ params }: { params: Promise<{ windowI
   const w: WindowView | null = isDemo ? demoWindow : liveWindowQuery.data ?? null;
 
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10">
-      <Link href={isDemo ? "/?demo=1" : "/"} className="text-sm text-teal-400 underline underline-offset-2">
-        ← Back to dashboard
-      </Link>
-
-      <h1 className="mt-4 font-display text-2xl font-semibold text-ink-50">Audit trail</h1>
-      <p className="mt-1 break-all font-mono text-xs text-ink-500">{windowId}</p>
-
-      {!w ? (
-        <div className="mt-8 rounded-lg border border-ink-800 bg-ink-900 p-8 text-center text-sm text-ink-400">
-          {isDemo
-            ? "No demo fixture matches this windowId."
-            : !isContractConfigured
-              ? "No contract configured — nothing to read."
-              : liveWindowQuery.isLoading
-                ? "Reading chain state…"
-                : "This window has no on-chain state yet (no commitment found)."}
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-20 border-b border-line bg-surface/80 backdrop-blur-md">
+        <div className="mx-auto flex max-w-4xl items-center gap-4 px-6 py-3.5">
+          <Link href={isDemo ? "/?demo=1" : "/"} className="text-sm font-medium text-ink-muted hover:text-ink">
+            ← Consensa
+          </Link>
         </div>
-      ) : (
-        <>
-          <section className="mt-6 flex justify-center">
-            <ConsensusBadge outcome={w.outcome} upVotes={w.upVotes} downVotes={w.downVotes} threshold={w.threshold} />
-          </section>
+      </header>
 
-          <section className="mt-6 grid gap-4 sm:grid-cols-3">
-            {w.signals.map((signal) => (
-              <SignalCard key={signal.methodology} signal={signal} />
-            ))}
-          </section>
+      <main className="mx-auto max-w-4xl px-6 py-10">
+        <span className="text-2xs font-medium uppercase tracking-wide text-accent">Audit trail</span>
+        <h1 className="mt-1.5 break-all font-mono text-sm text-ink-muted">{windowId}</h1>
 
-          <section className="mt-6">
-            <PositionTicket windowId={w.windowId} outcome={w.outcome} execution={w.execution} settlement={w.settlement} isDemo={w.isDemo} />
-          </section>
-
-          {w.execution && (
-            <section className="mt-6 rounded-lg border border-ink-800 bg-ink-900 p-4 text-sm">
-              <h2 className="mb-2 font-display text-base font-medium text-ink-100">On-chain record</h2>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 font-mono text-xs">
-                <dt className="text-ink-500">DreamDEX order id</dt>
-                <dd className="text-ink-200">{w.execution.dreamdexOrderId.toString()}</dd>
-                <dt className="text-ink-500">Tx hash</dt>
-                <dd className="text-ink-200">{formatTxHash(w.execution.dreamdexTxHash)}</dd>
-              </dl>
+        {!w ? (
+          <div className="mt-8 rounded-card border border-dashed border-line-2 px-6 py-14 text-center text-sm text-ink-muted">
+            {isDemo
+              ? "No demo fixture matches this windowId."
+              : !isContractConfigured
+                ? "No contract configured — nothing to read."
+                : liveWindowQuery.isLoading
+                  ? "Reading chain state…"
+                  : "This window has no on-chain state yet (no commitment found)."}
+          </div>
+        ) : (
+          <>
+            <section className="mt-6">
+              <ConsensusBadge outcome={w.outcome} upVotes={w.upVotes} downVotes={w.downVotes} threshold={w.threshold} />
             </section>
-          )}
 
-          <section className="mt-6 flex gap-3">
-            <button
-              type="button"
-              onClick={() => downloadCsv(`consensa-${w.windowId.slice(0, 10)}.csv`, windowToCsv(w))}
-              className="rounded-md border border-ink-700 bg-ink-900 px-3 py-1.5 text-xs font-medium text-ink-200 hover:bg-ink-800"
-            >
-              Export CSV
-            </button>
-            <button
-              type="button"
-              onClick={() => downloadWindowPdf(w)}
-              className="rounded-md border border-ink-700 bg-ink-900 px-3 py-1.5 text-xs font-medium text-ink-200 hover:bg-ink-800"
-            >
-              Export compliance report
-            </button>
-          </section>
-        </>
-      )}
-    </main>
+            <section className="mt-6 grid gap-3 sm:grid-cols-3">
+              {w.signals.map((signal) => (
+                <SignalCard key={signal.methodology} signal={signal} />
+              ))}
+            </section>
+
+            <section className="mt-6">
+              <PositionTicket
+                windowId={w.windowId}
+                outcome={w.outcome}
+                execution={w.execution}
+                settlement={w.settlement}
+                isDemo={w.isDemo}
+              />
+            </section>
+
+            {w.execution && (
+              <section className="mt-6 rounded-card border border-line bg-surface p-4 shadow-card">
+                <h2 className="mb-3 text-sm font-semibold text-ink">On-chain record</h2>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 font-mono text-xs">
+                  <dt className="text-ink-faint">DreamDEX order id</dt>
+                  <dd className="text-ink">{w.execution.dreamdexOrderId.toString()}</dd>
+                  <dt className="text-ink-faint">Tx hash</dt>
+                  <dd className="text-ink">{formatTxHash(w.execution.dreamdexTxHash)}</dd>
+                </dl>
+              </section>
+            )}
+
+            <section className="mt-6 flex gap-2">
+              <button
+                type="button"
+                onClick={() => downloadCsv(`consensa-${w.windowId.slice(0, 10)}.csv`, windowToCsv(w))}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-line-2 hover:text-ink"
+              >
+                <DownloadIcon />
+                Export CSV
+              </button>
+              <button
+                type="button"
+                onClick={() => downloadWindowPdf(w)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-line-2 hover:text-ink"
+              >
+                <DownloadIcon />
+                Export compliance report
+              </button>
+            </section>
+          </>
+        )}
+      </main>
+    </div>
   );
 }

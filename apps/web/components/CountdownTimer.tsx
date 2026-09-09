@@ -22,15 +22,15 @@ export function CountdownTimer({ targetUnixSeconds, label }: CountdownTimerProps
   const isClosed = remaining <= 0;
 
   return (
-    <div className="flex flex-col">
-      <span className="font-mono text-[10px] uppercase tracking-widest text-ink-400">{label}</span>
+    <div className="flex flex-col gap-1">
+      <span className="text-2xs font-medium uppercase tracking-wide text-ink-faint">{label}</span>
       <span
         className={[
-          "font-mono text-3xl font-semibold tabular-nums",
-          isClosed ? "text-ink-400" : isClosing ? "text-amber-400" : "text-ink-100",
+          "font-mono text-2xl font-medium tabular-nums",
+          isClosed ? "text-ink-faint" : isClosing ? "text-live" : "text-ink",
         ].join(" ")}
       >
-        {isClosed ? "closed" : formatCountdown(remaining)}
+        {isClosed ? "Closed" : formatCountdown(remaining)}
       </span>
     </div>
   );

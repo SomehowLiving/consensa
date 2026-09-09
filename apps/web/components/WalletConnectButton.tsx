@@ -2,6 +2,7 @@
 
 import { useAccount, useConnect, useDisconnect } from "wagmi";
 import { formatAddress } from "@/lib/format";
+import { WalletIcon } from "./icons";
 
 /**
  * Deliberately minimal — see lib/wagmi.ts's header comment. This dashboard's
@@ -17,9 +18,10 @@ export function WalletConnectButton() {
     return (
       <button
         onClick={() => disconnect()}
-        className="rounded border border-ink-600 bg-ink-800 px-3 py-1.5 font-mono text-xs text-teal-300 transition hover:border-teal-500 hover:text-teal-200"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-line-2"
         title="Disconnect wallet"
       >
+        <WalletIcon className="h-3.5 w-3.5 text-ink-faint" />
         {formatAddress(address)}
       </button>
     );
@@ -31,8 +33,9 @@ export function WalletConnectButton() {
     <button
       onClick={() => injectedConnector && connect({ connector: injectedConnector })}
       disabled={!injectedConnector || isPending}
-      className="rounded border border-ink-600 bg-ink-800 px-3 py-1.5 text-xs font-medium text-ink-200 transition hover:border-amber-500 hover:text-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
+      className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-line-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
     >
+      <WalletIcon className="h-3.5 w-3.5" />
       {isPending ? "Connecting…" : "Connect wallet"}
     </button>
   );

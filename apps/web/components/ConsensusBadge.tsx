@@ -9,23 +9,23 @@ interface ConsensusBadgeProps {
 
 const OUTCOME_STYLE: Record<OutcomeName, { label: string; classes: string; sub: string }> = {
   Pending: {
-    label: "AWAITING CONSENSUS",
-    classes: "border-ink-600 bg-ink-900 text-ink-400",
-    sub: "Vote in progress — badge lights up once threshold is met.",
+    label: "Awaiting consensus",
+    classes: "border-line bg-surface2 text-ink-muted",
+    sub: "Vote in progress — resolves once threshold is met.",
   },
   Up: {
-    label: "CONSENSUS: UP",
-    classes: "border-up/60 bg-up/10 text-up shadow-[0_0_24px_-4px_rgba(52,211,153,0.5)]",
+    label: "Consensus: Up",
+    classes: "border-up/25 bg-up/[0.06] text-up",
     sub: "Threshold met — trade fires on Up.",
   },
   Down: {
-    label: "CONSENSUS: DOWN",
-    classes: "border-down/60 bg-down/10 text-down shadow-[0_0_24px_-4px_rgba(248,113,113,0.5)]",
+    label: "Consensus: Down",
+    classes: "border-down/25 bg-down/[0.06] text-down",
     sub: "Threshold met — trade fires on Down.",
   },
   NoConsensus: {
-    label: "NO CONSENSUS",
-    classes: "border-teal-500/60 bg-teal-500/10 text-teal-300",
+    label: "No consensus",
+    classes: "border-accent/25 bg-accent/[0.06] text-accent",
     sub: "Threshold not met — no trade. This is the system working correctly, not an error.",
   },
 };
@@ -34,12 +34,12 @@ export function ConsensusBadge({ outcome, upVotes, downVotes, threshold }: Conse
   const style = OUTCOME_STYLE[outcome];
 
   return (
-    <div className={`flex flex-col items-center gap-2 rounded-xl border-2 px-8 py-6 text-center ${style.classes}`}>
-      <div className="font-display text-2xl font-bold tracking-wide">{style.label}</div>
-      <div className="font-mono text-xs">
+    <div className={`flex h-full flex-col items-center justify-center gap-1.5 rounded-card border px-6 py-5 text-center ${style.classes}`}>
+      <div className="text-lg font-semibold tracking-tight">{style.label}</div>
+      <div className="font-mono text-2xs text-ink-muted">
         {upVotes} Up · {downVotes} Down · threshold {threshold} of 3
       </div>
-      <div className="max-w-xs text-[11px] text-ink-400">{style.sub}</div>
+      <div className="max-w-[26ch] text-2xs text-ink-faint">{style.sub}</div>
     </div>
   );
 }
