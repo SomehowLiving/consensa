@@ -1,0 +1,1 @@
+{"id":"1ed89509f28d5a13","source_id_to_path":{"0":"lib/openzeppelin-contracts/contracts/access/Ownable.sol","1":"lib/openzeppelin-contracts/contracts/utils/Context.sol","2":"lib/openzeppelin-contracts/contracts/utils/Pausable.sol","3":"src/ConsensusVoting.sol","4":"src/IEventContracts.sol"},"language":"Solidity"}
