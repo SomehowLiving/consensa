@@ -36,8 +36,8 @@ export default function WindowDetailPage({ params }: { params: Promise<{ windowI
     <div className="min-h-screen">
       <header className="sticky top-0 z-20 border-b border-line bg-surface/80 backdrop-blur-md">
         <div className="mx-auto flex max-w-4xl items-center gap-4 px-6 py-3.5">
-          <Link href={isDemo ? "/?demo=1" : "/"} className="text-sm font-medium text-ink-muted hover:text-ink">
-            ← Consensa
+          <Link href={isDemo ? "/console?demo=1" : "/console"} className="text-sm font-medium text-ink-muted hover:text-ink">
+            ← Console
           </Link>
         </div>
       </header>

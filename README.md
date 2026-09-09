@@ -1,94 +1,104 @@
+<div align="center">
+
 # Consensa
 
-Consensa turns "AI trading agent" — a single opaque model call, unverifiable by anyone but its operator — into a decision three independently-signed, methodologically distinct signals must agree on before it executes. The three signals commit a hash of their vote, reveal only after all three have committed, and a Solidity contract tallies the reveal and fires a DreamDEX Event Contract trade. The trust boundary is enforced on-chain, not by a backend's word.
+**Three independent signals commit blind. Two must agree on-chain before anything trades.**
 
-Built for the Somnia × DreamDEX Event Contracts hackathon (submissions close 2026-09-11, 18:00 UTC). See `HACKATHON-STRATEGY.md` (one directory up) for the market research and drill-test reasoning behind the design; `architecture.md` for the full technical architecture; `phases.md` for the build order and current status.
+[![Live contract](https://img.shields.io/badge/Shannon_Testnet-0x70E0…2969-2f2a7a?style=flat-square)](https://shannon-explorer.somnia.network/address/0x70E06FCf44dF8fFD22e010Cf6629dc116Df12969)
+[![contract tests](https://img.shields.io/badge/contract_tests-14%2F14_passing-1a7f37?style=flat-square)](contracts/test/ConsensusVoting.t.sol)
+[![real trade](https://img.shields.io/badge/real_disagreement_traded-verified-b45c06?style=flat-square)](#proof-not-a-pitch)
+[![license](https://img.shields.io/badge/license-MIT-6b6b6b?style=flat-square)](LICENSE)
 
-## Status
+[Why](#why) · [How it works](#how-it-works) · [Proof](#proof-not-a-pitch) · [Run it](#run-it) · [Architecture](architecture.md)
 
-As of this writing: **every layer is code-complete and independently verified, nothing has been run against a live testnet deployment yet.**
+</div>
 
-- `contracts/`: `ConsensusVoting.sol`, 14/14 tests passing (`forge test`), clean `forge build`.
-- `packages/shared`, `services/signal-quant`, `services/signal-ai-a`, `services/signal-ai-b`, `services/executor`: all typecheck cleanly (`pnpm run typecheck` in each).
-- `apps/web`: typechecks cleanly and produces a clean `next build`; demo mode (`?demo=1&scenario=live|consensus|disagreement`) is fully working today with zero contract deployment required.
-- **Not yet done**: deploying `ConsensusVoting` to Shannon testnet, funding the four off-chain keys, and running one real end-to-end window. See `phases.md`'s per-phase status notes for exactly what's verified vs. still open.
+---
 
-One correction worth knowing before you read the docs: an earlier draft assumed DreamDEX's operator/split-key model (fund key + hot operator key) covered Event Contracts trading. Direct inspection of `@dreamdex-bot-kit/ec-core` source showed that's spot-trading-only — `executor` actually signs and holds trading funds with a single key and no on-chain custody separation. See `docs/dreamdex.md` §4 and `docs/security.md` §1 for the full correction; it's flagged, not hidden.
+## Why
 
-## Repository layout
+DreamDEX Event Contracts reduce trading to one question, asked over and over: *will BTC be up or down in the next 15 minutes?* Most autonomous bots for this market work the same way — ask one AI model, bet on its answer. If you're shown a result, you have no way to check whether the model actually said that, whether it was asked the same question every time, or whether there was a model in the loop at all. It's one voice, and you're asked to trust it.
 
+Consensa asks three independently-computed opinions instead, and only trades when at least two of them agree. Each opinion is sealed on-chain before any of the three can see what the others said, so agreement can't be faked by copying, and a real disagreement — which happens, and is shown, not hidden — correctly stops the trade rather than forcing a guess.
+
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph "Three independent readings"
+        Q["Quant formula<br/><span style='font-size:11px'>strike/momentum math</span>"]
+        A["AI reader A<br/><span style='font-size:11px'>momentum framing</span>"]
+        B["AI reader B<br/><span style='font-size:11px'>mean-reversion framing</span>"]
+    end
+    Q & A & B -->|hash, sealed| C["Commit"]
+    C -->|all 3 in, or deadline| R["Reveal"]
+    R --> T{"Tally on-chain"}
+    T -->|"2 or 3 agree"| X["Trade fires on DreamDEX"]
+    T -->|"no majority"| N["No trade — recorded as correct, not failed"]
+    X --> L["Audit record, permanent"]
+    N --> L
 ```
-consensa/
-  architecture.md        system design, component map, trust boundaries
-  phases.md              build phases, milestones, acceptance criteria
-  docs/                  layer-specific documentation (index below)
-  contracts/             Foundry project: ConsensusVoting.sol + interfaces + tests
-  services/
-    signal-quant/         deterministic quant signal (reuses ec-oracle-follow's model)
-    signal-ai-a/           AI signal, provider A
-    signal-ai-b/           AI signal, provider B
-    executor/              polls ConsensusVoting, executes on DreamDEX, sweeps claims
-  packages/
-    shared/                shared TS types, contract ABIs/addresses, config loader
-  apps/
-    web/                   Next.js dashboard
-```
 
-## Documentation index
+Each of the three readings is a genuinely different method, not three copies of one model — an identical model asked the same question three times would always agree with itself, which proves nothing. The formula and the two AI readers are told to argue opposite trading philosophies (momentum vs. mean-reversion) precisely so a disagreement, when it happens, is a real difference of view rather than noise.
 
-| Doc | Covers |
-|---|---|
-| `docs/contracts.md` | `ConsensusVoting.sol` design, DreamDEX interfaces consumed, testing |
-| `docs/backend.md` | Signal services + executor: responsibilities, interfaces, failure modes |
-| `docs/frontend.md` | Dashboard architecture, state, wallet flow |
-| `docs/ai-agents.md` | The two AI signal services: prompting, determinism, provider choice, cost |
-| `docs/dreamdex.md` | Verified DreamDEX integration surface — what's confirmed vs. still open |
-| `docs/somnia.md` | Verified Somnia chain facts — what's confirmed vs. still open |
-| `docs/database.md` | Why there's no DB in the MVP, and the schema for when one's added |
-| `docs/security.md` | Full security model, key management, trust boundaries, circuit breakers |
-| `docs/infrastructure.md` | Env vars, deployment, secrets, CI |
-| `docs/testing.md` | Test strategy per layer, what's covered vs. deferred |
+The sealing step (commit-reveal) is what makes "these three agreed" a checkable fact instead of a claim: each reading is submitted as a hash first — a locked envelope — and only opened once all three are in, so nothing can be copied and no one running all three today can quietly decide the outcome in advance and dress it up as agreement afterward. The tally, the trade trigger, and the audit record all live in one Solidity contract, not a database anyone could edit later.
 
-## Setup
+| Layer | What it is | Can it lie? | What stops it |
+|---|---|---|---|
+| Quant signal | A pricing formula (`ec-oracle-follow`'s strike/momentum math) | No — deterministic | Reused, tested logic; produces the same answer for the same inputs |
+| AI signal A / B | Two independent LLM calls, opposite trading stances | Yes | Neither sees the other's answer before committing; a malformed or refused response is treated as no vote, never guessed |
+| `ConsensusVoting.sol` | The tally and the trust boundary | No — plain Solidity, 14/14 tests | Enforces the 2-of-3 threshold and the seal-before-reveal ordering; nothing can be recorded except what was actually revealed |
+| Executor | The one account allowed to trade | Its actions are, but not what it's allowed to act on | Can only trade a consensus the contract already finalized; every order is confirmed by log, not assumed from a transaction receipt |
 
-Prerequisites: [Foundry](https://book.getfoundry.sh/getting-started/installation) (for `contracts/`), Node.js (for `services/*`, `packages/shared`, `apps/web` once they have code), and a Somnia Shannon testnet key with STT for gas (see the hackathon Telegram faucet, referenced in `HACKATHON-STRATEGY.md`).
+## Proof, not a pitch
+
+Everything above ran for real on Somnia Shannon testnet — not a simulation, not a fixture:
+
+- Contract: [`0x70E06FCf44dF8fFD22e010Cf6629dc116Df12969`](https://shannon-explorer.somnia.network/address/0x70E06FCf44dF8fFD22e010Cf6629dc116Df12969), 14/14 tests passing.
+- A real, unstaged disagreement — window [`0x…18075`](https://shannon-explorer.somnia.network/tx/0x278467bb8874835cabd37a937d15aae484a0ac84e6dc5b2a2b256904c5f8fe53): the quant signal read **Up**, both AI readers independently read **Down**. The contract tallied 1-Up / 2-Down, resolved **Down**, and fired a real DreamDEX order — [`0x278467bb…`](https://shannon-explorer.somnia.network/tx/0x278467bb8874835cabd37a937d15aae484a0ac84e6dc5b2a2b256904c5f8fe53) — recorded back on-chain at [`0x76dd6d1b…`](https://shannon-explorer.somnia.network/tx/0x76dd6d1b7fdd849bf8fea61c6748b7bfe5a9451a3f7a9a986d5d28ea9e13fea5).
+- A window where only one signer showed up correctly resolved to **no trade** ([`finalize()`](https://shannon-explorer.somnia.network/tx/0x7f57b9cc1cef9b821dd566bc9af3b299880459ef1f947791dd140b0915ce2878)) rather than guessing — the fail-closed path, not a bug.
+- Two further windows resolved 3-of-3 unanimous and traded correctly.
+
+Every one of those is independently checkable on [Shannon's own explorer](https://shannon-explorer.somnia.network) — nothing here depends on taking our word for it.
+
+## Run it
 
 ```bash
-git clone --recurse-submodules <this-repo-url>
-cd consensa
-cp .env.example .env   # then fill in real values — see docs/infrastructure.md for what each var means
-```
-
-`--recurse-submodules` is required: `contracts/lib/forge-std` and `contracts/lib/openzeppelin-contracts` are git submodules. If you already cloned without it, run `git submodule update --init --recursive`.
-
-This is a `pnpm` workspace (`pnpm-workspace.yaml` covers `packages/*` and `services/*`; `apps/web` has its own separate `npm install` since it's not part of that workspace). From the repo root:
-
-```bash
+git clone --recurse-submodules <this-repo-url> && cd consensa
 pnpm install                 # packages/shared + all four services
-cd apps/web && npm install   # the dashboard, separately
+cd apps/web && npm install   # the dashboard
 ```
-
-Each of `services/signal-quant`, `services/signal-ai-a`, `services/signal-ai-b`, `services/executor`, and `apps/web` has its own `.env.example` — copy it to `.env` in that same directory and fill in real values (see `docs/infrastructure.md` for what every variable means; do not reuse one key across services — see `docs/contracts.md` §2 and `docs/security.md` §1 for why that matters).
-
-### Contracts
 
 ```bash
-cd contracts
-forge build
-forge test          # 14/14 should pass — see docs/testing.md
+cd apps/web && npm run dev
 ```
 
-## Running each piece for local development
+Open `http://localhost:3000` — it reads the live contract above by default, no configuration needed. Add `?demo=1&scenario=disagreement` to see the exact scenario above replayed from a fixture, with no chain dependency at all.
 
-- **Contracts**: `cd contracts && forge test` to verify, `forge script script/Deploy.s.sol:Deploy --rpc-url somnia_testnet --broadcast --private-key $DEPLOYER_KEY` to deploy to Shannon testnet (see `docs/infrastructure.md` §2 for the full required env vars: `SIGNER_QUANT_ADDRESS`, `SIGNER_AI_A_ADDRESS`, `SIGNER_AI_B_ADDRESS`, `EXECUTOR_ADDRESS`, plus optional `OWNER_ADDRESS`/`CONSENSUS_THRESHOLD`/`COMMIT_PERIOD_SECONDS`/`REVEAL_PERIOD_SECONDS`).
-- **`services/signal-quant`**: `cd services/signal-quant && pnpm run dev` (or `pnpm run typecheck` to verify without running).
-- **`services/signal-ai-a`** / **`services/signal-ai-b`**: same pattern; each needs its own LLM provider API key in `.env` (see `docs/ai-agents.md`).
-- **`services/executor`**: same pattern; this is the one service that needs a funded key (`PRIVATE_KEY`) and real trading collateral — see `docs/security.md` §1/§7 before funding it with anything beyond what a demo needs.
-- **`apps/web`**: `cd apps/web && npm run dev`, then open `http://localhost:3000/?demo=1&scenario=consensus` to see the dashboard fully populated without any contract deployed yet. Drop `?demo=1` once `NEXT_PUBLIC_CONSENSUS_VOTING_ADDRESS` is set to a real deployment.
+To run the trading side yourself, each of `services/signal-quant`, `services/signal-ai-a`, `services/signal-ai-b`, and `services/executor` has its own `.env.example` — copy it to `.env` in that same folder, fill in a distinct signer key per service (never share one across services — see [`docs/contracts.md`](docs/contracts.md)), and `pnpm run dev` inside each. `contracts/` is a standard Foundry project: `forge test` to verify, `forge script script/Deploy.s.sol:Deploy` to redeploy.
+
+## Repository map
+
+```
+contracts/     ConsensusVoting.sol — the trust boundary. Foundry project, 14/14 tests.
+services/
+  signal-quant/    deterministic strike/momentum formula, reused from DreamDEX's own bot kit
+  signal-ai-a/     independent LLM reader — momentum stance
+  signal-ai-b/     independent LLM reader — mean-reversion stance, different provider
+  executor/        the one account that trades a finalized consensus, and sweeps claims
+packages/shared/   contract client, hashing, env schemas — the surface every service imports
+apps/web/          the dashboard above
+docs/              layer-by-layer technical reference (contracts, security, DreamDEX/Somnia
+                   integration notes, testing) — architecture.md is the deep dive
+```
+
+## Honest limitations
+
+- **The three signers are one team today, not three unrelated parties.** The contract enforces that three *distinct, cryptographically separate* addresses must independently agree — it has no way to enforce who's behind each key. Nothing about the design changes when that becomes three different operators; nothing forces it to happen on any particular timeline either.
+- **`executor` holds real funds directly.** DreamDEX doesn't offer the fund/hot-key split its own spot-trading side does for Event Contracts, so the executor's key both signs and custodies — the only mitigation today is keeping its balance small.
+- **A voided-market redemption hasn't been observed live yet** — every window traded so far settled inside the test window, before reaching DreamDEX's own expiry.
+- **One asset, one team's three signers, no live redundancy** — deliberate scope for now, not a hidden ceiling; see [`phases.md`](phases.md) for what's next and why it's sequenced that way.
 
 ## Further reading
 
-- `architecture.md` — full system design, component map, sequence diagrams, trust boundaries
-- `phases.md` — phase-by-phase build plan, acceptance criteria, and the authoritative kill list of what not to build
-- `docs/security.md` — start here for anything key-management or trust-boundary related
-- `../HACKATHON-STRATEGY.md` — the research and reasoning this whole project is built on, including the honest "Drill Test" framing of what's centralized today and why
+[`architecture.md`](architecture.md) — full system design, sequence diagrams, trust boundaries · [`phases.md`](phases.md) — what's built, what's verified live, what's next · [`docs/`](docs/) — one file per layer, each with its own security model, failure modes, and open questions

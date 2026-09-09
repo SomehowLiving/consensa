@@ -18,7 +18,7 @@ export function DemoBanner({ scenario }: { scenario: DemoScenario }) {
           {SCENARIOS.map((s) => (
             <Link
               key={s.key}
-              href={`/?demo=1&scenario=${s.key}`}
+              href={`/console?demo=1&scenario=${s.key}`}
               className={[
                 "rounded-md px-2 py-1 text-2xs font-medium transition-colors",
                 s.key === scenario ? "bg-live text-surface" : "border border-live/25 text-live hover:bg-live/10",

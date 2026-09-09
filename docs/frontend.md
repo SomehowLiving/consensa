@@ -12,16 +12,20 @@ The one surface a judge or user actually sees: a live view of the current consen
 
 ## 2. Architecture
 
+Three routes, not two — `/` was originally the live dashboard itself; it's now a marketing landing page (real proof, no live-mode dependency beyond three read-only stat queries), and the dashboard moved to `/console` so the product has an actual front door distinct from its control panel.
+
 ```mermaid
 flowchart TB
     subgraph Pages
-        P["/  (app/page.tsx)"]
+        L["/  (app/page.tsx) — landing page"]
+        P["/console  (app/console/page.tsx) — the dashboard"]
         D["/window/[windowId] (app/window/[windowId]/page.tsx)"]
     end
     subgraph "Data sources — mutually exclusive per request"
         Live["Live: useLatestWindowId + useChainWindow + useChainAuditLog\n(polling public RPC reads)"]
         Demo["Demo: lib/demo/loader.ts\n(local JSON fixtures, zero RPC calls)"]
     end
+    L -->|"read-only proof stats"| Live
     P --> Live
     P --> Demo
     D --> Live

@@ -6,11 +6,40 @@ Status: living document. Update this file in the same commit as any change that 
 
 Consensa turns "AI trading agent" — a single opaque model call, unverifiable by anyone but its operator — into a decision three independently-signed, methodologically distinct signals must agree on before it executes. The three signals commit a hash of their vote, reveal only after all three have committed, and a Solidity contract tallies the reveal and fires a DreamDEX Event Contract trade. The trust boundary is enforced on-chain, not by a backend's word. See `HACKATHON-STRATEGY.md` (repo root's parent directory) for the market research and drill-test reasoning behind this design; this document is the system's technical architecture, not its pitch.
 
+## 0.5 What this replaces
+
+The category of thing Consensa is an alternative to — the pattern behind essentially every "AI trading agent" submitted for this same hackathon — is a single opaque model call standing between market data and a real trade, with nothing to check afterward except the operator's word:
+
+```mermaid
+flowchart LR
+    M1["Market data"] --> B1["One AI model,\nasked once"]
+    B1 --> D1["Whatever it says,\ngoes"]
+    D1 --> E1["Trade fires"]
+    E1 -.->|"no record of what\nthe model actually said,\nor whether it was even called"| Q1["Trust the operator"]
+
+    style Q1 stroke-dasharray: 4 3
+```
+
+Consensa's shape is deliberately different at every one of those same stages — not a bigger model, a different trust structure:
+
+```mermaid
+flowchart LR
+    M2["Market data"] --> S1["Quant formula"] & S2["AI reader A"] & S3["AI reader B"]
+    S1 & S2 & S3 --> C2["Sealed commit\n(hash only)"]
+    C2 --> R2["Reveal\n(all 3, or deadline)"]
+    R2 --> T2{"On-chain tally"}
+    T2 -->|"2 of 3 agree"| E2["Trade fires"]
+    T2 -->|"no majority"| N2["No trade —\ncorrect, not a failure"]
+    E2 & N2 --> L2["Permanent, checkable\naudit record"]
+```
+
+The difference isn't "three opinions instead of one" by itself — a backend that runs the same model three times and posts all three answers still asks you to trust whoever's running it, and three identical calls can't ever produce a genuine disagreement to check in the first place. It's that (a) the three opinions are methodologically distinct, so agreement and disagreement both carry real information, and (b) each one is sealed before any of the others can be seen, so the on-chain record of "these three agreed" is something the contract enforces, not something a service claims.
+
 ## 1. Design principles, in priority order
 
 1. **The trust boundary lives in the smart contract, not in a service.** Anything that determines "did the three signals actually agree" must be verifiable from chain state alone.
 2. **No single service can see another's vote before committing its own.** Commit-then-reveal, not "everyone posts to a shared table."
-3. **Build on the sponsor's own primitives, don't reimplement them.** DreamDEX order placement, redemption, and the operator/split-key model come from `@dreamdex-bot-kit/ec-core`, not hand-rolled ABI calls, except where `ec-core` doesn't cover something (documented per-case in `docs/dreamdex.md`).
+3. **Build on the sponsor's own primitives, don't reimplement them.** DreamDEX order placement and redemption come from `@dreamdex-bot-kit/ec-core`, not hand-rolled ABI calls, except where `ec-core` doesn't cover something (documented per-case in `docs/dreamdex.md`). Note: an earlier draft of this principle also cited an "operator/split-key model" from `ec-core` — that model is real but confirmed to exist only in DreamDEX's separate spot-trading package, not in `ec-core`; see `docs/dreamdex.md` §4 for the correction and what `executor`'s key model actually is instead.
 4. **Fail closed.** Stale data, a non-responding signal, a disagreement beyond threshold, or an ambiguous transaction result all resolve to "do not trade," never to a best-effort guess.
 5. **Every decision is a chain event by construction.** The audit trail is a read of chain state, not a separately-maintained log that could drift from what actually happened.
 6. **Scope to what's confirmed.** Somnia Reactivity, Data Streams, and native Agents are not integrated anywhere in the sponsor's own tooling as of this writing (verified by reading `dreamdex-bot-kit` and `ec-dreamdex-hackathon-template` source directly — see `docs/somnia.md`). The system does not depend on any of them; each is an explicit, isolated upgrade path if and when confirmed reachable.
@@ -65,6 +94,8 @@ Full detail: `docs/security.md`.
 
 ## 4. Sequence: one consensus decision, end to end
 
+Real function and event names, matching `contracts/src/ConsensusVoting.sol` and `services/executor/src/index.ts` exactly — not an idealized version. The branching mirrors what was actually observed running live on Shannon testnet (`phases.md`'s 2026-09-09 update): a genuine 1-Up/2-Down disagreement in window `0x…18075` that correctly traded on the majority, and a separate window where only one signer showed up and correctly resolved to no trade.
+
 ```mermaid
 sequenceDiagram
     participant SQ as signal-quant
@@ -72,29 +103,40 @@ sequenceDiagram
     participant SB as signal-ai-b
     participant CV as ConsensusVoting.sol
     participant EX as executor
-    participant EC as DreamDEX Event Contract
+    participant DX as DreamDEX (via ec-core)
 
-    Note over SQ,SB: New 15-minute window opens
-    SQ->>CV: commit(windowId, hash(vote_q, salt_q))
-    SA->>CV: commit(windowId, hash(vote_a, salt_a))
-    SB->>CV: commit(windowId, hash(vote_b, salt_b))
-    Note over CV: Reveal phase opens once 3 commits present (or commit deadline passes)
-    SQ->>CV: reveal(windowId, vote_q, salt_q)
-    SA->>CV: reveal(windowId, vote_a, salt_a)
-    SB->>CV: reveal(windowId, vote_b, salt_b)
-    CV->>CV: verify hash(vote,salt)==commitment for each; tally
-    alt threshold met (>=2 of 3 agree)
-        CV-->>EX: emit Consensus(windowId, side, confidence)
-        EX->>EC: placeBinaryOrder(kind, price, qty, ...) [operator key]
-        EC-->>EX: OrderPlaced (verified via log, not tx.status alone)
-        EX-->>CV: recordExecution(windowId, orderId, txHash)
-    else no threshold
-        CV-->>EX: emit NoConsensus(windowId, votes)
-        Note over EX: No trade. Logged as a first-class, correct outcome.
+    Note over SQ,SB: A new DreamDEX BTC window opens — windowId is that market's own marketId
+    par each signal computes independently, no coordination
+        SQ->>CV: commit(windowId, hash(vote, salt)) — own key
+    and
+        SA->>CV: commit(windowId, hash(vote, salt)) — own key
+    and
+        SB->>CV: commit(windowId, hash(vote, salt)) — own key
     end
-    Note over EX,EC: Later, after window settlement
-    EX->>EC: redeem(operatorId, venueId, marketId, outcomeIdx, amount)
-    EC-->>EX: payout or 50/50 (if voided)
+    Note over CV: reveal opens once all 3 have committed, or the commit deadline passes
+    par
+        SQ->>CV: reveal(windowId, vote, salt)
+    and
+        SA->>CV: reveal(windowId, vote, salt)
+    and
+        SB->>CV: reveal(windowId, vote, salt)
+    end
+    CV->>CV: check hash(vote,salt) == stored commitment for each; tally revealed votes
+    alt 2 or 3 agree — real example: quant Up, both AI Down → 1 Up / 2 Down
+        CV-->>EX: emit Resolved(windowId, outcome=Down, upVotes=1, downVotes=2)
+        EX->>DX: placeLimit(market, onchain, outcome, side: buy, price: 0.99, type: ioc)
+        DX-->>EX: fill + tx hash (verified via receipt, never assumed from tx.status alone)
+        EX->>CV: recordExecution(windowId, dreamdexOrderId, dreamdexTxHash)
+        Note over CV: tx 0x76dd6d1b… — permanently linked to the vote that caused it
+    else fewer than 2 agree, or a signer never revealed
+        Note over CV: anyone may call finalize(windowId) once the reveal deadline passes
+        CV-->>EX: outcome = NoConsensus
+        Note over EX: no trade — this is the fail-closed path working, not an error
+    end
+    loop every executor cycle, independent of any single window
+        EX->>DX: maybeClaim() — sweep any newly-settled market
+        DX-->>EX: payout, or an even 50/50 if DreamDEX voided the market
+    end
 ```
 
 ## 5. Data model overview
