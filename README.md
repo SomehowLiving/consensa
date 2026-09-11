@@ -110,4 +110,4 @@ To run the trading side yourself, each of `services/signal-quant`, `services/sig
 - **A voided-market redemption hasn't been observed live yet** — every window traded so far settled inside the test window, before reaching DreamDEX's own expiry.
 - **One asset, one team's three signers, no live redundancy** — deliberate scope for now, not a hidden ceiling.
 
-See [`phases.md`](phases.md) for what's next and why it's sequenced that way, and [`docs/`](docs/) for the full trust model, one file per layer.
+See [`docs/roadmap.md`](docs/roadmap.md) for what's next, and [`docs/`](docs/) for the full trust model, one file per layer.

@@ -1,10 +1,10 @@
-# Testing Strategy
+# Testing
 
-Status: living document. Summarizes test coverage per layer. Verified directly by running the suites/checking the directories named below, not by trusting prior claims — see each section for exactly how it was checked and when.
+Summarizes what's actually verified today, and by what means. Verified directly by running the suites/checking the directories named below, not by trusting prior claims — see each section for exactly how it was checked.
 
-## 1. Contracts — verified, real coverage
+## Automated tests
 
-`contracts/test/ConsensusVoting.t.sol`: **14/14 tests passing**, confirmed directly by running `cd contracts && forge test --summary` as part of writing this document:
+**Contracts — real, passing coverage.** `contracts/test/ConsensusVoting.t.sol`: **14/14 tests passing**, confirmed by running `cd contracts && forge test --summary`:
 
 ```
 Ran 14 tests for test/ConsensusVoting.t.sol:ConsensusVotingTest
@@ -25,51 +25,57 @@ Ran 14 tests for test/ConsensusVoting.t.sol:ConsensusVotingTest
 Suite result: ok. 14 passed; 0 failed; 0 skipped
 ```
 
-Coverage, per `docs/contracts.md` §8: the happy 2-of-3 path, genuine no-consensus via an absent third signer, non-responding-signer-as-abstention, `finalize()` after the reveal deadline, every access-control boundary (non-signer commit, non-executor record, non-owner admin calls), commitment-mismatch rejection, double-commit rejection, post-deadline commit rejection, and the pause/in-flight-window interaction — which, per `docs/contracts.md` §9, caught a real bug during development (an unconditional `whenNotPaused` gate that would have stranded an already-committed signer).
+Coverage, per `docs/contracts.md`: the happy 2-of-3 path, genuine no-consensus via an absent third signer, non-responding-signer-as-abstention, `finalize()` after the reveal deadline, every access-control boundary (non-signer commit, non-executor record, non-owner admin calls), commitment-mismatch rejection, double-commit rejection, post-deadline commit rejection, and the pause/in-flight-window interaction — which caught a real bug during development (an unconditional `whenNotPaused` gate that would have stranded an already-committed signer).
 
-**Not yet covered, tracked for Phase 2** (per `docs/contracts.md` §8, `phases.md`): fuzz/invariant tests on the vote-tally arithmetic, a fork test against live Shannon testnet state, gas-limit stress testing with realistic Somnia gas pricing.
+Run it yourself: `cd contracts && forge test` (`-vvvv` for full call traces on a failure). CI: `.github/workflows/contracts-ci.yml` runs this on every push/PR touching `contracts/**` — see `docs/infrastructure.md`.
 
-Run it yourself: `cd contracts && forge test` (`-vvvv` for full call traces on a failure). CI: `.github/workflows/contracts-ci.yml` runs this on every push/PR touching `contracts/**` — see `docs/infrastructure.md` §4.
+**Services (`signal-quant`, `signal-ai-a`, `signal-ai-b`, `executor`) — no automated tests.** All four have real, working implementations under `services/*/src/` (verified directly: `find services -name "*.ts" -path "*/src/*"` returns `index.ts`, `model.ts`, `window.ts`/`market.ts`/`store.ts`, and `config.ts` for each). No `*.test.ts` or `*.spec.ts` file exists anywhere under `services/`. This is a current, real gap, not a hypothetical one.
 
-## 2. Services (`signal-quant`, `signal-ai-a`, `signal-ai-b`, `executor`) — no tests exist yet
+**Frontend (`apps/web`) — no automated tests.** `apps/web` is a real Next.js application (verified directly: `app/`, `components/`, `lib/` all contain real source, including `app/console`, `app/proof`, `app/window`, `app/how-it-works`, `app/documentation`, and `lib/hooks`, `lib/demo`, `lib/export`). No automated test files exist under `apps/web` (`*.test.ts`/`*.spec.ts`/`*.test.tsx` — none found). Typechecking and a clean `next build` are the only automated checks that currently run against it.
 
-Checked directly: `find services -type f` returns nothing under any of the four service directories' `src/` — there is no code, and therefore no tests, in any of `services/signal-quant`, `services/signal-ai-a`, `services/signal-ai-b`, or `services/executor` as of this writing. This is a plain **Phase 1/2 gap**, not a claim of hidden or aspirational coverage.
+**`packages/shared` — no automated tests.** `packages/shared/src/` holds the code every service imports: contract types and client (`contract.ts`, `types.ts`, `abi/ConsensusVoting.ts`), the commit-hash helper (`hashVote.ts`), the LLM client (`llm.ts`), env loading (`env.ts`), spot-history tracking (`spotHistory.ts`), address config (`addresses.ts`, `network.ts`), and the pending-reveal store (`pendingRevealStore.ts`). No automated tests exist for this package.
 
-What Phase 1/2 (`phases.md`) will need, once code exists — stated as a requirement here, not as completed work:
+Summary table:
 
-- `signal-quant`: since it reuses `ec-oracle-follow`'s existing, sponsor-provided strike/momentum formula rather than reimplementing it (`architecture.md` §2, `phases.md` Phase 1), the highest-value test is likely an integration/contract-shape test confirming Consensa's wrapper calls that formula correctly and produces a valid `commit`/`reveal` pair — not a re-test of `ec-oracle-follow`'s own math, which is the sponsor's tested code, not this repo's.
-- `signal-ai-a` / `signal-ai-b`: per `docs/security.md` §3, these must handle malformed/adversarial LLM responses without crashing or silently producing a bad vote — a real test suite here should include adversarial-input tests (truncated JSON, out-of-range confidence, an empty response) exercising that fail-closed path, plus a determinism check (fixed seed/temperature 0 producing the same vote on the same input, per `phases.md` Phase 2).
-- `executor`: per `docs/dreamdex.md` §6 and `docs/security.md` §5, the highest-risk logic to test is order-placement verification (simulate via `eth_call`, confirm an `OrderPlaced` log, never trust `tx.status` alone), the claim-sweep loop, and void-market 50/50 handling — all identified as real, previously-hit failure modes in DreamDEX's own gotchas list, not hypothetical edge cases.
-- `phases.md` Phase 2's acceptance criteria are explicit about what "tested" means for this layer: "a full window where the quant and one AI signal genuinely produce different votes (not staged) is captured on testnet and visible in a raw event log; a voided market is correctly redeemed at 0.5/0.5 without manual intervention; a deliberately delayed/killed signal service does not hang the window past its deadline" — these read as manual/testnet verification criteria (matching Phase 1's own "manual verification only" scope), not automated unit tests, and should be tracked as such rather than conflated with a coverage percentage.
+| Layer | Automated tests | Real code | Live-verified on Shannon testnet |
+|---|---|---|---|
+| `contracts/` | 14/14 passing | Yes | Yes — deployed at `0x70E06FCf44dF8fFD22e010Cf6629dc116Df12969` |
+| `services/signal-quant` | 0 | Yes | Yes |
+| `services/signal-ai-a` | 0 | Yes | Yes |
+| `services/signal-ai-b` | 0 | Yes | Yes |
+| `services/executor` | 0 | Yes | Yes (voided-market redemption not yet observed live) |
+| `packages/shared` | 0 | Yes | Yes (imported by every live service above) |
+| `apps/web` | 0 | Yes | Yes — reads the live deployed contract by default |
 
-**This document makes no coverage claim for the services layer beyond "zero automated tests exist right now."** Update this section once `services/*` has actual test files — cross-reference `docs/backend.md`/`docs/ai-agents.md` (pending, owned by the other build agent) for what's actually implemented and tested there.
+## Testnet verification (not the same as automated tests)
 
-## 3. Frontend (`apps/web`) — no tests exist yet
+The contract's commit/reveal/tally/`finalize()` mechanics, and the four services built on top of them, have also run live on Shannon testnet at the deployed contract, `0x70E06FCf44dF8fFD22e010Cf6629dc116Df12969`, producing real on-chain activity — not a simulation. This is manual, one-time verification: a person ran the system and observed its behavior, not a repeatable check that runs on every change the way `forge test` does.
 
-Checked directly: `find apps/web -type f` returns nothing — no source, no test files, no `package.json`. This is also a plain gap, not an aspirational claim.
+What was confirmed this way:
 
-What's implied as needed once the frontend exists, per `phases.md` Phase 3's acceptance criteria ("the full demo script in `HACKATHON-STRATEGY.md` runs start to finish, twice in a row, without a human fixing anything mid-run"): this reads primarily as a manual/rehearsed-demo verification bar, not a unit-test coverage target — consistent with a hackathon-scope dashboard whose correctness is "does it read on-chain state and render it," a comparatively low-risk surface relative to the contract and executor layers. No claim is made here about what test tooling (if any) `apps/web` will use — that's `docs/frontend.md`'s call once written.
+- **A genuine, non-staged disagreement.** Window `0x…18075` resolved with `signal-quant` voting Up and both `signal-ai-a` and `signal-ai-b` independently voting Down, correctly tallied 1-Up/2-Down, resolved Down, and traded via a real DreamDEX order.
+- **A genuine below-threshold, no-trade window.** Only one signer committed within the window, and the contract correctly resolved to no trade via `finalize()` rather than guessing — the fail-closed path working as designed, not a bug.
+- **Unanimous windows.** Further windows resolved 3-of-3 unanimous and executed correctly.
+- `apps/web` was separately verified against the live contract using headless Chromium (Playwright) — it correctly rendered real on-chain history, including the genuine disagreement window `0x…18075`, and was also checked against a recorded demo-mode fixture (`?demo=1&scenario=disagreement`).
 
-## 4. `packages/shared` — no tests exist yet
+See the repository root `README.md` ("What's actually deployed") for the transaction links backing each of these. Re-running this verification requires manually operating the live services against testnet again; nothing here runs automatically or on a schedule.
 
-Checked directly: `find packages/shared -type f` returns nothing. Per `phases.md` Phase 0/2, this package is meant to hold shared TS types (commitment/reveal/window), re-exported DreamDEX addresses from verified config, and an env schema — none of which exists yet. Once it does, the highest-value test is a type-level or runtime check that its exported ABI/address constants actually match `contracts/out/ConsensusVoting.sol/ConsensusVoting.json`'s compiled ABI, so that no service can silently drift from the deployed contract's real interface.
+## Known untested paths
 
-## 5. Summary table
+- **No automated tests exist for the service layer** (`signal-quant`, `signal-ai-a`, `signal-ai-b`, `executor`), `apps/web`, or `packages/shared`. Only the contracts layer has a real automated suite.
+- **A voided-market redemption has not been observed, live or automated.** Every window run so far settled inside the test window, before reaching DreamDEX's own expiry, so `executor`'s handling of a voided/expired market's claim path is unverified in either form.
+- **Fuzz/invariant tests on the contract's vote-tally arithmetic** do not exist. The tally logic is exercised only by the 14 fixed-scenario tests above, not by property-based testing.
+- **A fork test against live Shannon testnet state**, and gas-limit stress testing under realistic Somnia gas pricing, do not exist for the contract layer.
+- **`hashVote`'s off-chain/on-chain equivalence** (`packages/shared/src/hashVote.ts`'s off-chain `encodeAbiParameters` call vs. the on-chain `ConsensusVoting.hashVote`) has not been checked by any automated test — a silent mismatch here would break every service's commit/reveal flow without any test catching it.
+- **`packages/shared`'s exported ABI/address constants** have not been checked against `contracts/out/ConsensusVoting.sol/ConsensusVoting.json`'s compiled ABI by any automated test — nothing currently prevents a service from silently drifting from the deployed contract's real interface.
 
-| Layer | Automated tests | Status |
-|---|---|---|
-| `contracts/` | 14/14 passing | Verified, real, current (confirmed by running `forge test` directly while writing this doc) |
-| `services/signal-quant` | 0 | No code exists yet — Phase 1 gap |
-| `services/signal-ai-a` | 0 | No code exists yet — Phase 2 gap |
-| `services/signal-ai-b` | 0 | No code exists yet — Phase 2 gap |
-| `services/executor` | 0 | No code exists yet — Phase 1/2 gap |
-| `packages/shared` | 0 | No code exists yet — Phase 0/2 gap |
-| `apps/web` | 0 | No code exists yet — Phase 3 gap |
+See `docs/roadmap.md`'s "Planned / candidate work" for the specific tests that would close these gaps.
 
-## 6. References
+## References
 
-- `docs/contracts.md` §8, §9 — the authoritative source for contract test coverage and the one real bug this suite already caught
+- `docs/contracts.md` — the authoritative source for contract test coverage and the one real bug this suite already caught
 - `contracts/test/ConsensusVoting.t.sol` — the actual test file, read directly for this document
-- `docs/security.md` §3, §5, §6 — the untrusted-input, circuit-breaker, and partial-failure requirements the services layer's future tests should verify
-- `phases.md` — acceptance criteria per phase, several of which are manual/testnet verification steps rather than automated test coverage; this document does not conflate the two
-- `docs/backend.md`, `docs/ai-agents.md`, `docs/frontend.md` — pending; this document's §2–4 should be updated with real coverage numbers once those exist, rather than left as a standing gap notice
+- `docs/security.md` — the untrusted-input, circuit-breaker, and partial-failure requirements the services layer's future tests should verify
+- `README.md` ("What's actually deployed") — the live transaction record backing every live-verification claim in this document
+- `docs/roadmap.md` — what's built, what's a known gap, and what's explicitly future work
+- `docs/backend.md`, `docs/ai-agents.md`, `docs/frontend.md` — the layer docs this document summarizes coverage for

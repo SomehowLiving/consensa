@@ -1,14 +1,14 @@
 # Consensa — System Architecture
 
-Status: living document. Update this file in the same commit as any change that alters a component, data flow, security boundary, or integration.
+The system map and trust-boundary reference. For why each design choice was made, see [`docs/decisions/`](docs/decisions/) (ADR-001 through ADR-005). For current known limitations and planned work, see [`docs/roadmap.md`](docs/roadmap.md).
 
 ## 0. One-paragraph summary
 
-Consensa turns "AI trading agent" — a single opaque model call, unverifiable by anyone but its operator — into a decision three independently-signed, methodologically distinct signals must agree on before it executes. The three signals commit a hash of their vote, reveal only after all three have committed, and a Solidity contract tallies the reveal and fires a DreamDEX Event Contract trade. The trust boundary is enforced on-chain, not by a backend's word. See `HACKATHON-STRATEGY.md` (repo root's parent directory) for the market research and drill-test reasoning behind this design; this document is the system's technical architecture, not its pitch.
+Most automated trading agents reduce to a single opaque model call, unverifiable by anyone but its operator. Consensa turns that into a decision three independently-computed, methodologically distinct signals must agree on before it executes. The three signals commit a hash of their vote, reveal only after all three have committed, and a Solidity contract tallies the reveal and fires a DreamDEX Event Contract trade. The trust boundary is enforced on-chain, not by a backend's word.
 
 ## 0.5 What this replaces
 
-The category of thing Consensa is an alternative to — the pattern behind essentially every "AI trading agent" submitted for this same hackathon — is a single opaque model call standing between market data and a real trade, with nothing to check afterward except the operator's word:
+The common pattern for an automated trading agent is a single opaque model call standing between market data and a real trade, with nothing to check afterward except the operator's word:
 
 ```mermaid
 flowchart LR
@@ -20,7 +20,7 @@ flowchart LR
     style Q1 stroke-dasharray: 4 3
 ```
 
-Consensa's shape is deliberately different at every one of those same stages — not a bigger model, a different trust structure:
+Consensa's shape is different at every one of those same stages — not a bigger model, a different trust structure:
 
 ```mermaid
 flowchart LR
@@ -33,18 +33,20 @@ flowchart LR
     E2 & N2 --> L2["Permanent, checkable\naudit record"]
 ```
 
-The difference isn't "three opinions instead of one" by itself — a backend that runs the same model three times and posts all three answers still asks you to trust whoever's running it, and three identical calls can't ever produce a genuine disagreement to check in the first place. It's that (a) the three opinions are methodologically distinct, so agreement and disagreement both carry real information, and (b) each one is sealed before any of the others can be seen, so the on-chain record of "these three agreed" is something the contract enforces, not something a service claims.
+The difference isn't "three opinions instead of one" by itself — a backend that runs the same model three times and posts all three answers still asks you to trust whoever's running it, and three identical calls can't produce a genuine disagreement to check in the first place (see ADR-002). It's that (a) the three opinions are methodologically distinct, so agreement and disagreement both carry real information, and (b) each one is sealed before any of the others can be seen, so the on-chain record of "these three agreed" is something the contract enforces, not something a service claims (see ADR-001).
 
 ## 1. Design principles, in priority order
 
 1. **The trust boundary lives in the smart contract, not in a service.** Anything that determines "did the three signals actually agree" must be verifiable from chain state alone.
-2. **No single service can see another's vote before committing its own.** Commit-then-reveal, not "everyone posts to a shared table."
-3. **Build on the sponsor's own primitives, don't reimplement them.** DreamDEX order placement and redemption come from `@dreamdex-bot-kit/ec-core`, not hand-rolled ABI calls, except where `ec-core` doesn't cover something (documented per-case in `docs/dreamdex.md`). Note: an earlier draft of this principle also cited an "operator/split-key model" from `ec-core` — that model is real but confirmed to exist only in DreamDEX's separate spot-trading package, not in `ec-core`; see `docs/dreamdex.md` §4 for the correction and what `executor`'s key model actually is instead.
+2. **No single service can see another's vote before committing its own.** Commit-then-reveal, not "everyone posts to a shared table." See ADR-001.
+3. **Build on the sponsor's own primitives, don't reimplement them.** DreamDEX order placement and redemption come from `@dreamdex-bot-kit/ec-core`, not hand-rolled ABI calls, except where `ec-core` doesn't cover something (documented per-case in `docs/dreamdex.md`).
 4. **Fail closed.** Stale data, a non-responding signal, a disagreement beyond threshold, or an ambiguous transaction result all resolve to "do not trade," never to a best-effort guess.
-5. **Every decision is a chain event by construction.** The audit trail is a read of chain state, not a separately-maintained log that could drift from what actually happened.
-6. **Scope to what's confirmed.** Somnia Reactivity, Data Streams, and native Agents are not integrated anywhere in the sponsor's own tooling as of this writing (verified by reading `dreamdex-bot-kit` and `ec-dreamdex-hackathon-template` source directly — see `docs/somnia.md`). The system does not depend on any of them; each is an explicit, isolated upgrade path if and when confirmed reachable.
+5. **Every decision is a chain event by construction.** The audit trail is a read of chain state, not a separately-maintained log that could drift from what actually happened. See ADR-004.
+6. **Scope to what's confirmed.** Somnia Reactivity, Data Streams, and native Agents are not integrated anywhere in the sponsor's own tooling (verified by reading `dreamdex-bot-kit` and `ec-dreamdex-hackathon-template` source directly — see `docs/somnia.md`). The system does not depend on any of them; each is an explicit, isolated upgrade path if and when confirmed reachable.
 
 ## 2. Component map
+
+`executor` signs DreamDEX Event Contract transactions with a single funded key. DreamDEX's fund/operator split-key scheme exists only for its spot-trading product — there is no on-chain custody separation on the Event Contracts path this system uses (see ADR-003 and `docs/dreamdex.md`).
 
 ```mermaid
 flowchart TB
@@ -62,23 +64,21 @@ flowchart TB
     subgraph Chain["Somnia Shannon testnet (5031 mainnet / 50312 testnet)"]
         CV[ConsensusVoting.sol\ncommit-reveal + threshold tally]
         EC[DreamDEX Event Contracts\nIBinaryPool / IBinaryMarketsModule]
-        OPR[OperatorPermissionsRegistry]
     end
 
     subgraph Executor["services/executor"]
-        EX["Executor loop\npolls CV for a resolved vote\nplaces/redeems via @dreamdex-bot-kit/ec-core\nsigns with OPERATOR_KEY"]
+        EX["Executor loop\npolls CV for a resolved vote\nplaces/redeems via @dreamdex-bot-kit/ec-core\nsigns with its own funded key"]
     end
 
     SQ -- "commit(hash) then reveal(vote,salt)" --> CV
     SA -- "commit(hash) then reveal(vote,salt)" --> CV
     SB -- "commit(hash) then reveal(vote,salt)" --> CV
-    CV -- "threshold met -> Consensus event" --> EX
-    EX -- "placeBinaryOrder (via ec-core, operator key)" --> EC
-    OPR -. "authorizes operator key: place/cancel only, never withdraw" .-> EC
-    EX -- "redeem() sweep on a loop" --> EC
+    CV -- "threshold met -> Resolved event" --> EX
+    EX -- "placeLimit (via ec-core, funded key)" --> EC
+    EX -- "maybeClaim() sweep on a loop" --> EC
     UI -- "poll on-chain state" --> CV
     UI -- "poll on-chain state" --> EC
-    Wallet -- "fund key: deposit, grant operator" --> OPR
+    Wallet -.->|"not required to view the dashboard —\nonly for a future wallet-initiated flow"| UI
 ```
 
 ## 3. Trust and security boundaries
@@ -86,15 +86,15 @@ flowchart TB
 | Boundary | Enforced by | What crosses it | What must never cross it |
 |---|---|---|---|
 | Signal service ↔ chain | `ConsensusVoting.sol` commit-reveal | A hash commitment, then a `(vote, salt)` reveal | The raw vote before all three commits land (prevents copying) |
-| Executor ↔ DreamDEX | DreamDEX `OperatorPermissionsRegistry` | `placeBinaryOrder` / `cancelOrder` calls signed by the operator key | Any withdrawal — the operator key is not authorized for it, enforced on-chain, not by convention |
-| Fund key ↔ operator key | Human-operated, one-time setup (`operator-setup` pattern) | A funding deposit and a permission grant, done once by the fund (cold) key | The fund key itself is never loaded into a running service |
+| Executor ↔ DreamDEX | `executor`'s own key and code — not a DreamDEX-enforced boundary | `placeLimit` / claim-sweep calls signed by that key | Nothing is enforced on-chain here beyond normal DreamDEX contract logic; the mitigation is operational (small balance), not cryptographic — see `docs/security.md` |
+| Executor ↔ ConsensusVoting | `recordExecution`'s guards (`onlyExecutor`, `WindowNotResolved`, `AlreadyExecuted`) | A one-time audit write of what the executor did after a window resolved | An executor cannot alter a vote outcome, execute twice, or record before resolution |
 | Frontend ↔ chain | Read-only RPC/poll | Public chain state | No private key ever reaches the browser |
 
 Full detail: `docs/security.md`.
 
 ## 4. Sequence: one consensus decision, end to end
 
-Real function and event names, matching `contracts/src/ConsensusVoting.sol` and `services/executor/src/index.ts` exactly — not an idealized version. The branching mirrors what was actually observed running live on Shannon testnet (`phases.md`'s 2026-09-09 update): a genuine 1-Up/2-Down disagreement in window `0x…18075` that correctly traded on the majority, and a separate window where only one signer showed up and correctly resolved to no trade.
+Real function and event names, matching `contracts/src/ConsensusVoting.sol` and `services/executor/src/index.ts` exactly. The branching mirrors what was actually observed running live on Shannon testnet: a genuine 1-Up/2-Down disagreement in window `0x…18075` that correctly traded on the majority, and a separate window where only one signer showed up and correctly resolved to no trade.
 
 ```mermaid
 sequenceDiagram
@@ -141,7 +141,7 @@ sequenceDiagram
 
 ## 5. Data model overview
 
-No relational database in the MVP — chain state plus each signal service's own append-only local log (for its own debugging, not the source of truth) is sufficient. See `docs/database.md` for the full reasoning and the schema Phase 2 would need if a queryable history API is added.
+No relational database — chain state is the source of truth, and each service persists only its own restart-recovery state locally (never read by another service). See ADR-004 and `docs/database.md` for the full reasoning and the schema an eventual indexer would need.
 
 Primary on-chain entities (see `docs/contracts.md` for full field-level detail):
 
@@ -171,22 +171,22 @@ erDiagram
     }
 ```
 
-## 6. Deployment topology
+## 6. Current deployment topology
 
 ```mermaid
 flowchart LR
     subgraph "Somnia Shannon testnet (50312)"
-        C1[ConsensusVoting.sol]
-        C2["DreamDEX contracts\n(BinaryPool, BinaryMarketsModule,\nOperatorPermissionsRegistry, OracleHub)"]
+        C1["ConsensusVoting.sol\n0x70E06FCf44dF8fFD22e010Cf6629dc116Df12969"]
+        C2["DreamDEX contracts\n(BinaryPool, BinaryMarketsModule, OracleHub)"]
     end
-    subgraph "Off-chain — 3 independent processes/hosts"
+    subgraph "Off-chain — 4 independent processes"
         P1[signal-quant]
         P2[signal-ai-a]
         P3[signal-ai-b]
         P4[executor]
     end
     subgraph "apps/web"
-        FE[Next.js, static/edge-hosted]
+        FE[Next.js — console, landing page, documentation site]
     end
     P1 & P2 & P3 -->|RPC| C1
     P4 -->|RPC| C1
@@ -195,14 +195,13 @@ flowchart LR
     FE -->|RPC, read-only| C2
 ```
 
-For the hackathon window, the four off-chain processes will most likely run under one team's infrastructure (documented plainly as a bootstrapping stage — see `HACKATHON-STRATEGY.md`'s Drill Test section). The architecture does not assume this: nothing about `ConsensusVoting.sol` changes if signer 3 is later operated by an unrelated party.
+Deployed and verified live: `ConsensusVoting.sol` at `0x70E06FCf44dF8fFD22e010Cf6629dc116Df12969`, 14/14 contract tests passing, all four off-chain processes run and have produced real on-chain commits, reveals, resolutions, and trades. Today, all four off-chain processes run under one team's infrastructure — see `docs/security.md` for what that does and doesn't mean for the trust model, and `docs/roadmap.md` for independent operators as planned work. The architecture doesn't assume single-team operation: nothing about `ConsensusVoting.sol` changes if a signer is later operated by an unrelated party.
 
 ## 7. Repository layout
 
 ```
 consensa/
   architecture.md        this file
-  phases.md              build phases, milestones, acceptance criteria
   README.md              setup + run instructions
   docs/                  layer-specific documentation (see index below)
   contracts/             Foundry project: ConsensusVoting.sol + interfaces + tests
@@ -214,7 +213,7 @@ consensa/
   packages/
     shared/                shared TS types, contract ABIs/addresses, config loader
   apps/
-    web/                   Next.js dashboard
+    web/                   Next.js console, landing page, and documentation site
 ```
 
 ## 8. Documentation index
@@ -223,15 +222,17 @@ consensa/
 |---|---|
 | `docs/contracts.md` | `ConsensusVoting.sol` design, DreamDEX interfaces consumed, testing |
 | `docs/backend.md` | Signal services + executor: responsibilities, interfaces, failure modes |
-| `docs/frontend.md` | Dashboard architecture, state, wallet flow |
+| `docs/frontend.md` | Dashboard architecture, state, routes |
 | `docs/ai-agents.md` | The two AI signal services: prompting, determinism, provider choice, cost |
 | `docs/dreamdex.md` | Verified DreamDEX integration surface — what's confirmed vs. still open |
-| `docs/somnia.md` | Verified Somnia chain facts — what's confirmed vs. still open (incl. the Reactivity/Agents finding) |
-| `docs/database.md` | Why there's no DB in the MVP, and the schema for when one's added |
+| `docs/somnia.md` | Verified Somnia chain facts — what's confirmed vs. still open |
+| `docs/database.md` | Why there's no DB, and the schema for when one's added |
 | `docs/security.md` | Full security model, key management, circuit breakers |
 | `docs/infrastructure.md` | Env vars, deployment, secrets, CI |
-| `docs/testing.md` | Test strategy per layer, what's covered in the hackathon window vs. deferred |
+| `docs/testing.md` | Test strategy per layer: what's automated, what's been verified live, what isn't covered |
+| `docs/decisions/` | ADRs — why each major architectural choice was made |
+| `docs/roadmap.md` | Planned work and known limitations |
 
-## 9. Explicit non-goals for the hackathon build
+## 9. Explicit non-goals
 
-See `phases.md`'s Kill List for the authoritative, maintained version. Summary: no multi-asset support beyond BTC (ETH stretch), no mobile app, no custom oracle, no options/structured products, no strategy marketplace. Building any of these now would trade a working, defensible Core for a wider but shallower surface — see `HACKATHON-STRATEGY.md` for why that trade is wrong for this specific hackathon's judging weights and timeline.
+See `docs/roadmap.md` for the maintained list and current reasoning. Summary: no multi-asset support beyond BTC (ETH is planned but not built), no mobile app, no custom oracle, no options/structured products, no strategy marketplace, no relational database. Each of these would trade a small, verifiable core for a wider, shallower surface.
