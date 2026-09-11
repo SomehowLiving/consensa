@@ -41,6 +41,22 @@ The quant formula and the two AI readers are also told to argue different market
 6. On a resolved Up or Down, the executor places the matching DreamDEX order.
 7. The console reads the same chain events as its audit trail — nothing it shows is a separate, editable log.
 
+```mermaid
+flowchart LR
+    subgraph "Three independent readings"
+        Q["Quant formula<br/><span style='font-size:11px'>strike/momentum math</span>"]
+        A["AI reader A<br/><span style='font-size:11px'>momentum framing</span>"]
+        B["AI reader B<br/><span style='font-size:11px'>mean-reversion framing</span>"]
+    end
+    Q & A & B -->|hash, sealed| C["Commit"]
+    C -->|all 3 in, or deadline| R["Reveal"]
+    R --> T{"Tally on-chain"}
+    T -->|"2 or 3 agree"| X["Trade fires on DreamDEX"]
+    T -->|"no majority"| N["No trade — recorded as correct, not failed"]
+    X --> L["Audit record, permanent"]
+    N --> L
+```
+
 ## What this proves, and what it does not
 
 Consensa proves that three cryptographically distinct signer addresses committed and revealed votes, and that the contract reached the recorded threshold before anything traded. It does not yet prove the three signals are operated by unrelated parties — today they're run by one team, and the contract enforces address-level separation, not organizational separation. The executor also currently holds a funded hot key directly, so a resolved consensus records the authorized workflow but doesn't yet cryptographically prevent a trade outside it.
