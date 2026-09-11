@@ -106,8 +106,7 @@ export interface AssetConfig {
   note?: string;
 }
 
-/** BTC live; ETH visibly present but disabled — see HACKATHON-STRATEGY.md's
- * UI/UX section and phases.md's kill list (ETH is a stretch, never Phase 1). */
+/** BTC live; ETH visibly present but disabled — see docs/roadmap.md. */
 export const ASSETS: AssetConfig[] = [
   { symbol: "BTC", label: "BTC-USD", enabled: true },
   { symbol: "ETH", label: "ETH-USD", enabled: false, note: "coming soon" },

@@ -2,8 +2,7 @@
 //
 // This is what makes signal-ai-a genuinely distinct from signal-ai-b, not
 // just a second copy of the same prompt — see docs/ai-agents.md "Why two AI
-// signals, not one" and the Drill Test section of HACKATHON-STRATEGY.md for
-// why identical replicas would defeat the entire point of this system
+// signals, not one" for why identical replicas would defeat the entire point of this system
 // (identical model + identical input => identical output, which produces
 // consensus theater, not a real independent check). signal-ai-a is
 // deliberately instructed to weight recent price momentum heavily;

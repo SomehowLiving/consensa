@@ -26,7 +26,7 @@ export interface DemoSignalFixture {
    * doesn't store it). See lib/types.ts `SignalCardState`. */
   confidence?: number;
   /** Illustrative only, same caveat. A short, deterministic-sounding
-   * rationale string, per HACKATHON-STRATEGY.md's UI/UX section. */
+   * rationale string. */
   rationale?: string;
 }
 

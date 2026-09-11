@@ -18,9 +18,9 @@ import { formatTxHash } from "@/lib/format";
 import type { WindowView } from "@/lib/types";
 
 /**
- * Audit trail detail page — one decision per page, per HACKATHON-STRATEGY.md's
- * "UI / UX" section: raw signal outputs, vote tally, contract call, settlement
- * result, one-click export. See docs/frontend.md "Data models".
+ * Audit trail detail page — one decision per page: raw signal outputs, vote
+ * tally, contract call, settlement result, one-click export. See
+ * docs/frontend.md "Data models".
  */
 export default function WindowDetailPage({ params }: { params: Promise<{ windowId: string }> }) {
   const { windowId } = use(params);

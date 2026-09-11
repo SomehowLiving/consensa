@@ -24,15 +24,13 @@ import { useLatestWindowId } from "@/lib/hooks/useLatestWindowId";
 import type { WindowView } from "@/lib/types";
 
 /**
- * The main dashboard — see HACKATHON-STRATEGY.md's "UI / UX" section for the
- * intended screen design this implements, and docs/frontend.md for the
- * architecture behind it.
+ * The main dashboard — see docs/frontend.md for the architecture behind it.
  *
  * Two data sources, chosen by URL, never mixed silently:
  *   - `?demo=1` (optionally `&scenario=live|consensus|disagreement`): reads
  *     from lib/demo fixtures. No RPC calls happen at all in this mode.
  *   - no `?demo`: live chain reads via `useLatestWindowId` + `useChainWindow`,
- *     polling on a short interval (see docs/somnia.md §3 for why polling,
+ *     polling on a short interval (see docs/somnia.md for why polling,
  *     not Reactivity/Data Streams, is the correct approach here).
  */
 function Dashboard() {

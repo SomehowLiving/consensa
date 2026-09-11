@@ -4,8 +4,8 @@ import { formatUnixSeconds } from "../format";
 
 /**
  * Client-side PDF export for one window's audit record — same scope caveat
- * as csv.ts: a hackathon-appropriate convenience, not the real compliance
- * export product described in HACKATHON-STRATEGY.md's business model.
+ * as csv.ts: a lightweight convenience for one record at a time, not a
+ * real compliance-export product (see docs/roadmap.md).
  */
 export function downloadWindowPdf(window: WindowView): void {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
