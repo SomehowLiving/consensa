@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { AmbientBackdrop } from "@/components/AmbientBackdrop";
 
 const SIGNAL = {
@@ -23,13 +24,13 @@ const STEPS = [
   {
     n: "3",
     title: "Commit (blind)",
-    body: "Each seals a hash on-chain. No one sees the others.",
+    body: "Each signal hashes on-chain. No one sees the others.",
     icon: <LockIcon />,
   },
   {
     n: "4",
     title: "Reveal & tally",
-    body: "All reveal. The contract verifies and tallies.",
+    body: "All reveal, contract verifies and tallies.",
     icon: <CheckIcon />,
   },
   {
@@ -44,20 +45,20 @@ const SIGNALS = [
   {
     color: SIGNAL.quant,
     name: "Quant signal",
-    subtitle: "Deterministic formula",
-    bullets: ["Strike / momentum calculation.", "Same inputs produce the same answer.", "Can't lie — it's math."],
+    description: "A pricing formula, not AI. Reused, tested strike/momentum math from DreamDEX's bot kit.",
+    bullets: ["Deterministic", "Same inputs, same answer", "Can't lie"],
   },
   {
     color: SIGNAL.aiA,
     name: "AI reader A",
-    subtitle: "Momentum perspective",
-    bullets: ["Independent LLM call.", "Instructed to argue the momentum case.", "Never sees B's answer first."],
+    description: "Independent LLM call, instructed to argue the momentum case.",
+    bullets: ["Different provider", "Momentum perspective", "No access to other signals before commit"],
   },
   {
     color: SIGNAL.aiB,
     name: "AI reader B",
-    subtitle: "Mean-reversion perspective",
-    bullets: ["Independent LLM call, different provider.", "Instructed to argue mean-reversion.", "Never sees A's answer first."],
+    description: "Independent LLM call, instructed to argue the mean-reversion case.",
+    bullets: ["Different provider", "Mean-reversion perspective", "No access to other signals before commit"],
   },
 ];
 
@@ -87,13 +88,27 @@ export default function HowItWorksPage() {
       </header>
 
       {/* First viewport — the visual explanation */}
-      <section className="mx-auto flex min-h-[calc(100vh-57px)] max-w-6xl flex-col justify-center px-6 py-16 sm:px-10">
-        <span className="text-2xs font-medium uppercase tracking-[0.2em] text-accent">How it works</span>
-        <h1 className="mt-3 max-w-2xl text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
-          Three independent signals. One on-chain decision.
-        </h1>
+      <section className="relative mx-auto flex min-h-[calc(100vh-57px)] max-w-6xl flex-col justify-center px-6 py-16 sm:px-10">
+        <span className="absolute right-6 top-6 hidden text-right text-2xs leading-relaxed tracking-wide text-ink-faint sm:right-10 sm:block">
+          EVENT CONSENSUS
+          <br />
+          INFRASTRUCTURE
+          <br />
+          FOR DREAMDEX
+        </span>
 
-        <div className="mt-12 w-full">
+        <span className="text-2xs font-medium uppercase tracking-[0.2em] text-accent">How it works</span>
+        <h1 className="mt-3 text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
+          Different signals.
+          <br />
+          One decision.
+        </h1>
+        <p className="mt-4 max-w-sm text-sm leading-relaxed text-ink-muted">
+          Three independent readings of the same market, committed blind on-chain. Two must agree before anything
+          trades.
+        </p>
+
+        <div className="mt-10 w-full">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/how-it-works-flow.png"
@@ -106,9 +121,19 @@ export default function HowItWorksPage() {
           />
         </div>
 
-        <div className="mt-8 flex flex-col items-center gap-1.5 text-ink-faint">
-          <ChevronDownIcon />
-          <span className="text-2xs font-medium uppercase tracking-wide">Scroll to see the process</span>
+        <div className="mt-8 grid grid-cols-3 items-center">
+          <span />
+          <div className="flex flex-col items-center gap-1.5 text-ink-faint">
+            <ChevronDownIcon />
+            <span className="text-2xs font-medium uppercase tracking-wide">Scroll to see the process</span>
+          </div>
+          <span className="hidden justify-self-end text-right text-2xs leading-relaxed tracking-wide text-ink-faint sm:block">
+            BLIND INPUTS
+            <br />
+            ON-CHAIN CONSENSUS
+            <br />
+            REAL OUTCOMES
+          </span>
         </div>
       </section>
 
@@ -163,7 +188,7 @@ export default function HowItWorksPage() {
             Not three copies of one model.
           </h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-ink-muted">
-            Each signal reads the same market differently, so agreement and disagreement both mean something.
+            Each signal is a genuinely different method, so agreement and disagreement both mean something.
           </p>
         </div>
 
@@ -174,17 +199,17 @@ export default function HowItWorksPage() {
               className="rounded-card border border-line/70 bg-surface/70 p-6 shadow-card backdrop-blur-sm"
             >
               <span
-                className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-sm font-semibold"
                 style={{ backgroundColor: `${s.color}1f`, color: s.color }}
               >
                 ●
               </span>
               <h3 className="mt-4 text-sm font-semibold text-ink">{s.name}</h3>
-              <p className="mt-0.5 text-xs italic text-ink-muted">{s.subtitle}</p>
+              <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">{s.description}</p>
               <ul className="mt-4 space-y-2 border-t border-line/70 pt-4">
                 {s.bullets.map((b) => (
-                  <li key={b} className="flex gap-2 text-xs leading-relaxed text-ink-muted">
-                    <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
+                  <li key={b} className="flex items-start gap-2 text-xs leading-relaxed text-ink-muted">
+                    <CheckMarkIcon className="mt-0.5 h-3 w-3 shrink-0" style={{ color: s.color }} />
                     {b}
                   </li>
                 ))}
@@ -211,9 +236,8 @@ export default function HowItWorksPage() {
               <span className="text-sm font-semibold uppercase tracking-wide text-up">Trade</span>
             </div>
             <div className="mt-4 space-y-1.5 border-t border-up/15 pt-4 text-sm leading-relaxed text-ink-muted">
-              <p>2 of 3 agree.</p>
-              <p>Executor places the trade on DreamDEX.</p>
-              <p>Result is logged on-chain.</p>
+              <p>2 or 3 agree.</p>
+              <p>Executor places the trade on DreamDEX. Logged on-chain.</p>
             </div>
           </div>
           <div className="rounded-card border border-line-2 bg-surface/70 p-7 shadow-card backdrop-blur-sm">
@@ -225,8 +249,7 @@ export default function HowItWorksPage() {
             </div>
             <div className="mt-4 space-y-1.5 border-t border-line/70 pt-4 text-sm leading-relaxed text-ink-muted">
               <p>Below threshold.</p>
-              <p>No trade is executed.</p>
-              <p>The result is still recorded on-chain.</p>
+              <p>Recorded on-chain as a valid, intentional outcome.</p>
             </div>
           </div>
         </div>
@@ -234,14 +257,7 @@ export default function HowItWorksPage() {
 
       {/* Final section */}
       <section className="mx-auto max-w-6xl px-6 py-28 text-center sm:px-10">
-        <h2 className="text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-          Same market.
-          <br />
-          Clearer outcomes.
-        </h2>
-        <p className="mt-3 text-xs uppercase tracking-wide text-ink-faint">
-          Blind inputs. On-chain consensus. Real outcomes.
-        </p>
+        <h2 className="text-3xl font-semibold tracking-tight text-ink sm:text-4xl">Same market. Clearer outcomes.</h2>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <Link
             href="/proof"
@@ -259,8 +275,15 @@ export default function HowItWorksPage() {
       </section>
 
       <footer className="border-t border-line/60 px-6 py-10 sm:px-10">
-        <div className="mx-auto max-w-6xl text-sm text-ink-faint">
-          Consensa — event consensus infrastructure for DreamDEX Event Contracts.
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 text-sm text-ink-faint">
+          <span>Consensa — event consensus infrastructure for DreamDEX Event Contracts.</span>
+          <span className="hidden text-right text-2xs leading-relaxed tracking-wide sm:block">
+            BLIND INPUTS
+            <br />
+            ON-CHAIN CONSENSUS
+            <br />
+            REAL OUTCOMES
+          </span>
         </div>
       </footer>
     </div>
@@ -326,6 +349,14 @@ function ArrowUpRightIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
       <path d="M5 11L11 5M11 5H6.5M11 5V9.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function CheckMarkIcon({ className, style }: { className?: string; style?: CSSProperties }) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} style={style} aria-hidden="true">
+      <path d="M3.5 8.2L6.2 10.9L12.5 4.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
