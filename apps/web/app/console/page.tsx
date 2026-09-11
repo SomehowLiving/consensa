@@ -212,7 +212,7 @@ function Dashboard() {
             </div>
             <div className="flex gap-2">
               <Link
-                href="/"
+                href="/how-it-works"
                 className="inline-flex items-center gap-1.5 rounded-pill bg-accent px-4 py-2 text-sm font-medium text-canvas transition-opacity hover:opacity-90"
               >
                 How it works
