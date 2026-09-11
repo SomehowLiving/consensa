@@ -49,10 +49,15 @@ export default function ProofPage() {
             Consensa
           </Link>
           <nav className="flex items-center gap-6">
-            <Link href="/how-it-works" className="text-sm text-ink-muted hover:text-ink">
+            <Link href="/documentation" className="hidden text-sm text-ink-muted hover:text-ink sm:inline">
+              Documentation
+            </Link>
+            <Link href="/how-it-works" className="hidden text-sm text-ink-muted hover:text-ink sm:inline">
               How it works
             </Link>
-            <span className="border-b border-accent pb-0.5 text-sm font-medium text-ink">Proof</span>
+            <span className="hidden border-b border-accent pb-0.5 text-sm font-medium text-ink sm:inline">
+              Proof
+            </span>
             <Link
               href="/console"
               className="inline-flex items-center gap-1.5 rounded-pill border border-accent/50 px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-accent/10"

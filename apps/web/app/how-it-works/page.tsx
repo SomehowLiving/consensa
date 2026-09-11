@@ -76,8 +76,13 @@ export default function HowItWorksPage() {
             Consensa
           </Link>
           <nav className="flex items-center gap-6">
-            <span className="border-b border-accent pb-0.5 text-sm font-medium text-ink">How it works</span>
-            <Link href="/proof" className="text-sm text-ink-muted hover:text-ink">
+            <Link href="/documentation" className="hidden text-sm text-ink-muted hover:text-ink sm:inline">
+              Documentation
+            </Link>
+            <span className="hidden border-b border-accent pb-0.5 text-sm font-medium text-ink sm:inline">
+              How it works
+            </span>
+            <Link href="/proof" className="hidden text-sm text-ink-muted hover:text-ink sm:inline">
               Proof
             </Link>
             <Link

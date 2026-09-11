@@ -14,6 +14,13 @@ const config: Config = {
         surface2: "rgb(var(--color-surface-2) / <alpha-value>)",
         line: "rgb(var(--color-line) / <alpha-value>)",
         line2: "rgb(var(--color-line-2) / <alpha-value>)",
+        // Alias for the same token: `border-line-2` (with the hyphen) is the
+        // form used throughout the app, but Tailwind only generates a real
+        // utility for the exact config key ("line2"). Without this alias,
+        // `border-line-2` silently fell back to Tailwind preflight's default
+        // border color (gray-200) instead of our dark theme's line-2 — a
+        // real bug found by checking computed styles, not a style choice.
+        "line-2": "rgb(var(--color-line-2) / <alpha-value>)",
         ink: {
           DEFAULT: "rgb(var(--color-ink) / <alpha-value>)",
           muted: "rgb(var(--color-ink-muted) / <alpha-value>)",

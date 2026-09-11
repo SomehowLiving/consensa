@@ -36,6 +36,9 @@ export default function LandingPage() {
         <header className="flex shrink-0 items-center justify-between px-6 py-5 sm:px-10">
           <span className="text-[15px] font-semibold tracking-tight text-ink">Consensa</span>
           <nav className="flex items-center gap-7">
+            <Link href="/documentation" className="hidden text-sm text-ink-muted transition-colors hover:text-ink sm:inline">
+              Documentation
+            </Link>
             <Link href="/how-it-works" className="hidden text-sm text-ink-muted transition-colors hover:text-ink sm:inline">
               How it works
             </Link>
