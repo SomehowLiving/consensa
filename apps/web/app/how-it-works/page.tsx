@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { AmbientBackdrop } from "@/components/AmbientBackdrop";
-import { Reveal } from "@/components/Reveal";
+import { Reveal, RevealItem } from "@/components/Reveal";
 
 const SIGNAL = {
   quant: "#F2B84A",
@@ -63,13 +63,15 @@ const SIGNALS = [
   },
 ];
 
+const CONTAINER = "mx-auto max-w-7xl px-6 sm:px-10 lg:px-16";
+
 export default function HowItWorksPage() {
   return (
     <div className="relative">
       <AmbientBackdrop />
 
-      <header className="border-b border-line/60">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4 sm:px-10">
+      <header className="relative z-10">
+        <div className={`flex items-center justify-between py-5 ${CONTAINER}`}>
           <Link href="/" className="text-[15px] font-semibold tracking-tight text-ink">
             Consensa
           </Link>
@@ -88,9 +90,12 @@ export default function HowItWorksPage() {
         </div>
       </header>
 
-      {/* First viewport — the visual explanation */}
-      <section className="relative mx-auto flex min-h-[calc(100vh-57px)] max-w-6xl flex-col justify-center px-6 py-16 sm:px-10">
-        <span className="absolute right-6 top-6 hidden text-right text-2xs leading-relaxed tracking-wide text-ink-faint sm:right-10 sm:block">
+      {/* 1 — Hero / consensus visualization. Top-anchored: the copy sits
+          right under the nav, the diagram fills the remaining space and its
+          own bottom edge approaches the section's bottom, so nothing here
+          reads as centered-with-empty-margins on either side. */}
+      <section className="relative">
+        <span className="absolute right-6 top-0 hidden text-right text-2xs leading-relaxed tracking-wide text-ink-faint sm:right-10 sm:block lg:right-16">
           EVENT CONSENSUS
           <br />
           INFRASTRUCTURE
@@ -98,58 +103,105 @@ export default function HowItWorksPage() {
           FOR DREAMDEX
         </span>
 
-        <span className="text-2xs font-medium uppercase tracking-[0.2em] text-accent">How it works</span>
-        <h1 className="mt-3 text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
-          Different signals.
-          <br />
-          One decision.
-        </h1>
-        <p className="mt-4 max-w-sm text-sm leading-relaxed text-ink-muted">
-          Three independent readings of the same market, committed blind on-chain. Two must agree before anything
-          trades.
-        </p>
+        <Reveal className={`flex min-h-[70vh] flex-col sm:min-h-[88vh] ${CONTAINER}`}>
+          <RevealItem delayMs={0}>
+            <span className="text-2xs font-medium uppercase tracking-[0.2em] text-accent">How it works</span>
+          </RevealItem>
+          <RevealItem delayMs={90}>
+            <h1 className="mt-3 text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
+              Different signals.
+              <br />
+              One decision.
+            </h1>
+          </RevealItem>
+          <RevealItem delayMs={180}>
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-ink-muted">
+              Three independent readings of the same market, committed blind on-chain. Two must agree before
+              anything trades.
+            </p>
+          </RevealItem>
 
-        <div className="mt-10 w-full">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/how-it-works-flow.png"
-            alt="Quant, AI reader A, and AI reader B commit independently; 2 of 3 must agree before the contract trades, otherwise the window is recorded as no trade."
-            className="mx-auto block w-full max-w-5xl"
-            style={{
-              maskImage: "radial-gradient(ellipse 50% 50% at center, black 66%, transparent 100%)",
-              WebkitMaskImage: "radial-gradient(ellipse 50% 50% at center, black 66%, transparent 100%)",
-            }}
-          />
-        </div>
+          <RevealItem delayMs={280} className="flex flex-1 items-center justify-center py-6 sm:items-end sm:pt-4">
+            {/* Mobile: the wide diagram shrinks to illegible icons, so this is
+                a genuinely different, vertically-stacked representation of
+                the same flow — not the desktop image scaled down. */}
+            <div className="flex w-full max-w-xs flex-col items-center gap-2.5 sm:hidden">
+              <SignalPill color={SIGNAL.quant} label="Quant" />
+              <SignalPill color={SIGNAL.aiA} label="AI reader A" />
+              <SignalPill color={SIGNAL.aiB} label="AI reader B" />
+              <ChevronDownIcon className="my-0.5 h-3.5 w-3.5 text-ink-faint" />
+              <span className="rounded-pill border border-accent/40 bg-accent/10 px-4 py-2 text-xs font-semibold tracking-wide text-ink">
+                2 OF 3 AGREE
+              </span>
+              <ChevronDownIcon className="my-0.5 h-3.5 w-3.5 text-ink-faint" />
+              <div className="flex gap-2">
+                <span className="rounded-pill bg-up/15 px-3.5 py-1.5 text-2xs font-semibold uppercase tracking-wide text-up">
+                  Trade
+                </span>
+                <span className="rounded-pill bg-surface2 px-3.5 py-1.5 text-2xs font-semibold uppercase tracking-wide text-ink-muted">
+                  No trade
+                </span>
+              </div>
+            </div>
 
-        <div className="mt-8 grid grid-cols-3 items-center">
-          <span />
-          <div className="flex flex-col items-center gap-1.5 text-ink-faint">
-            <ChevronDownIcon />
-            <span className="text-2xs font-medium uppercase tracking-wide">Scroll to see the process</span>
+            {/* Desktop: the real diagram, cropped to its own content band
+                (the source artwork has a lot of dark negative space
+                top/bottom by design) so it reads as dense content right
+                below the description, not more empty space that happens to
+                be part of an image. */}
+            <div
+              className="hidden w-full max-w-5xl overflow-hidden sm:block"
+              style={{
+                aspectRatio: "1536 / 760",
+                maskImage: "radial-gradient(ellipse 50% 50% at center, black 60%, transparent 100%)",
+                WebkitMaskImage: "radial-gradient(ellipse 50% 50% at center, black 60%, transparent 100%)",
+              }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/how-it-works-flow.png"
+                alt="Quant, AI reader A, and AI reader B commit independently; 2 of 3 must agree before the contract trades, otherwise the window is recorded as no trade."
+                className="h-full w-full object-cover"
+                style={{ objectPosition: "center 42%" }}
+              />
+            </div>
+          </RevealItem>
+
+          <div className="mt-6 grid grid-cols-3 items-center pb-6">
+            <span />
+            <div className="flex flex-col items-center gap-1.5 text-ink-faint">
+              <ChevronDownIcon />
+              <span className="text-2xs font-medium uppercase tracking-wide">Scroll to see the process</span>
+            </div>
+            <span className="hidden justify-self-end text-right text-2xs leading-relaxed tracking-wide text-ink-faint sm:block">
+              BLIND INPUTS
+              <br />
+              ON-CHAIN CONSENSUS
+              <br />
+              REAL OUTCOMES
+            </span>
           </div>
-          <span className="hidden justify-self-end text-right text-2xs leading-relaxed tracking-wide text-ink-faint sm:block">
-            BLIND INPUTS
-            <br />
-            ON-CHAIN CONSENSUS
-            <br />
-            REAL OUTCOMES
-          </span>
-        </div>
+        </Reveal>
       </section>
 
-      {/* Section 2 — The process */}
-      <section className="border-t border-line/60 px-6 py-16 sm:px-10">
-        <Reveal className="mx-auto max-w-6xl">
+      {/* 2 — The process */}
+      <section className="relative flex flex-col justify-center py-14 sm:min-h-[76vh] sm:py-0">
+        <Reveal className={CONTAINER}>
           <div className="text-center">
-            <span className="text-2xs font-medium uppercase tracking-[0.2em] text-accent">The process</span>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-              From market data to on-chain action.
-            </h2>
-            <p className="mt-2 text-sm text-ink-muted">Five steps. Fully on-chain. Nothing hidden.</p>
+            <RevealItem delayMs={0}>
+              <span className="text-2xs font-medium uppercase tracking-[0.2em] text-accent">The process</span>
+            </RevealItem>
+            <RevealItem delayMs={90}>
+              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+                From market data to on-chain action.
+              </h2>
+            </RevealItem>
+            <RevealItem delayMs={180}>
+              <p className="mt-2 text-sm text-ink-muted">Five steps. Fully on-chain. Nothing hidden.</p>
+            </RevealItem>
           </div>
 
-          <div className="mt-12">
+          <RevealItem delayMs={280} className="mt-14">
             <div className="relative hidden sm:block">
               <div className="absolute left-[10%] right-[10%] top-4 h-px bg-line-2" />
               <div className="relative grid grid-cols-5">
@@ -177,26 +229,32 @@ export default function HowItWorksPage() {
                 </div>
               ))}
             </div>
-          </div>
+          </RevealItem>
         </Reveal>
       </section>
 
-      {/* Section 3 — Three independent signals */}
-      <section className="border-t border-line/60 px-6 py-16 sm:px-10">
-        <Reveal className="mx-auto max-w-6xl">
+      {/* 3 — Three independent signals */}
+      <section className="relative flex flex-col justify-center py-14 sm:min-h-[80vh] sm:py-0">
+        <Reveal className={CONTAINER}>
           <div className="text-center">
-            <span className="text-2xs font-medium uppercase tracking-[0.2em] text-accent">
-              Three independent signals
-            </span>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-              Not three copies of one model.
-            </h2>
-            <p className="mx-auto mt-2 max-w-md text-sm text-ink-muted">
-              Each signal is a genuinely different method, so agreement and disagreement both mean something.
-            </p>
+            <RevealItem delayMs={0}>
+              <span className="text-2xs font-medium uppercase tracking-[0.2em] text-accent">
+                Three independent signals
+              </span>
+            </RevealItem>
+            <RevealItem delayMs={90}>
+              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+                Not three copies of one model.
+              </h2>
+            </RevealItem>
+            <RevealItem delayMs={180}>
+              <p className="mx-auto mt-2 max-w-md text-sm text-ink-muted">
+                Each signal is a genuinely different method, so agreement and disagreement both mean something.
+              </p>
+            </RevealItem>
           </div>
 
-          <div className="mt-10 grid gap-4 sm:grid-cols-3">
+          <RevealItem delayMs={280} className="mx-auto mt-14 grid max-w-5xl gap-6 sm:grid-cols-3">
             {SIGNALS.map((s) => (
               <div
                 key={s.name}
@@ -220,20 +278,31 @@ export default function HowItWorksPage() {
                 </ul>
               </div>
             ))}
-          </div>
+          </RevealItem>
         </Reveal>
       </section>
 
-      {/* Section 4 — The outcome + closing */}
-      <section className="border-t border-line/60 px-6 py-16 sm:px-10">
-        <Reveal className="mx-auto max-w-6xl">
+      {/* 4 — The outcome + closing (footer folds into this section, not a
+          fifth block of its own). */}
+      <section className="relative flex flex-col justify-center py-14 sm:min-h-[72vh] sm:py-0">
+        <Reveal className={CONTAINER}>
           <div className="text-center">
-            <span className="text-2xs font-medium uppercase tracking-[0.2em] text-accent">The outcome</span>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">A verifiable decision.</h2>
-            <p className="mt-2 text-sm text-ink-muted">Every result is recorded on-chain — whether it trades or not.</p>
+            <RevealItem delayMs={0}>
+              <span className="text-2xs font-medium uppercase tracking-[0.2em] text-accent">The outcome</span>
+            </RevealItem>
+            <RevealItem delayMs={90}>
+              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+                A verifiable decision.
+              </h2>
+            </RevealItem>
+            <RevealItem delayMs={180}>
+              <p className="mt-2 text-sm text-ink-muted">
+                Every result is recorded on-chain — whether it trades or not.
+              </p>
+            </RevealItem>
           </div>
 
-          <div className="mt-10 grid gap-4 sm:grid-cols-2">
+          <RevealItem delayMs={280} className="mx-auto mt-12 grid max-w-3xl gap-6 sm:grid-cols-2">
             <div className="rounded-card border border-up/25 bg-up/[0.06] p-7 shadow-card">
               <div className="flex items-center gap-3">
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-up/15 text-up">
@@ -258,9 +327,9 @@ export default function HowItWorksPage() {
                 <p>Recorded on-chain as a valid, intentional outcome.</p>
               </div>
             </div>
-          </div>
+          </RevealItem>
 
-          <div className="mt-14 text-center">
+          <RevealItem delayMs={360} className="mt-12 text-center">
             <h3 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
               Same market. Clearer outcomes.
             </h3>
@@ -278,22 +347,20 @@ export default function HowItWorksPage() {
                 Launch console →
               </Link>
             </div>
+          </RevealItem>
+
+          <div className="mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-line/30 pt-6 text-sm text-ink-faint">
+            <span>Consensa — event consensus infrastructure for DreamDEX Event Contracts.</span>
+            <span className="hidden text-right text-2xs leading-relaxed tracking-wide sm:block">
+              BLIND INPUTS
+              <br />
+              ON-CHAIN CONSENSUS
+              <br />
+              REAL OUTCOMES
+            </span>
           </div>
         </Reveal>
       </section>
-
-      <footer className="border-t border-line/60 px-6 py-10 sm:px-10">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 text-sm text-ink-faint">
-          <span>Consensa — event consensus infrastructure for DreamDEX Event Contracts.</span>
-          <span className="hidden text-right text-2xs leading-relaxed tracking-wide sm:block">
-            BLIND INPUTS
-            <br />
-            ON-CHAIN CONSENSUS
-            <br />
-            REAL OUTCOMES
-          </span>
-        </div>
-      </footer>
     </div>
   );
 }
@@ -345,11 +412,20 @@ function BoltIcon() {
   );
 }
 
-function ChevronDownIcon() {
+function ChevronDownIcon({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 16 16" fill="none" className="h-3.5 w-3.5" aria-hidden="true">
+    <svg viewBox="0 0 16 16" fill="none" className={className ?? "h-3.5 w-3.5"} aria-hidden="true">
       <path d="M4 6.5L8 10.5L12 6.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
+  );
+}
+
+function SignalPill({ color, label }: { color: string; label: string }) {
+  return (
+    <div className="flex w-full items-center gap-2.5 rounded-pill border border-line/70 bg-surface/70 px-4 py-2">
+      <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+      <span className="text-xs font-medium text-ink">{label}</span>
+    </div>
   );
 }
 
