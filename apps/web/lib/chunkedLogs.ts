@@ -33,7 +33,23 @@ import { publicClient } from "./publicClient";
  * call would give them.
  */
 const CHUNK_SIZE = 999n;
-const MAX_CONCURRENCY = 12;
+const MAX_CONCURRENCY = 20;
+
+/**
+ * Third real bug, found hours after the first two: scanning from a *fixed*
+ * deploy block is fine right after deploying, but grows without bound for as
+ * long as the contract stays live — 44 hours in, that fixed floor meant
+ * walking Somnia's entire ~1.6M-block history (measured ~10 blocks/sec) on
+ * every single page load, over 1,600 chunks, a minute or more per load even
+ * with concurrency. The bound has to be relative to *now*, not to when the
+ * contract happened to deploy. See `EVENT_SCAN_LOOKBACK_BLOCKS` (lib/config.ts)
+ * for the reasoning behind the specific window chosen.
+ */
+export async function boundedScanFromBlock(deployBlock: bigint, lookbackBlocks: bigint): Promise<bigint> {
+  const latest = await publicClient.getBlockNumber();
+  const floor = latest > lookbackBlocks ? latest - lookbackBlocks : 0n;
+  return floor > deployBlock ? floor : deployBlock;
+}
 
 export async function getContractEventsChunked<
   const abi extends Abi | readonly unknown[],

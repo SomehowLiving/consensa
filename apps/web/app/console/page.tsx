@@ -10,9 +10,11 @@ import { ConsensusBadge } from "@/components/ConsensusBadge";
 import { CountdownTimer } from "@/components/CountdownTimer";
 import { DemoBanner } from "@/components/DemoBanner";
 import { NetworkStatus } from "@/components/NetworkStatus";
+import { OutcomeHistory } from "@/components/OutcomeHistory";
 import { PositionTicket } from "@/components/PositionTicket";
 import { SignalCard } from "@/components/SignalCard";
 import { WalletConnectButton } from "@/components/WalletConnectButton";
+import { ArrowUpRightIcon } from "@/components/icons";
 
 import { DEFAULT_ASSET, isContractConfigured, type AssetSymbol } from "@/lib/config";
 import { getDemoAuditLog, getDemoCurrentWindow, isValidDemoScenario, type DemoScenario } from "@/lib/demo/loader";
@@ -51,6 +53,13 @@ function Dashboard() {
   const currentWindow: WindowView | null = isDemo ? demoWindow : liveWindowQuery.data ?? null;
   const auditEntries = isDemo ? demoAuditLog : liveAuditQuery.data ?? [];
 
+  const stats = useMemo(() => {
+    const executed = auditEntries.filter((e) => e.executed).length;
+    const noConsensus = auditEntries.filter((e) => e.outcome === "NoConsensus").length;
+    const total = auditEntries.length;
+    return { total, executed, noConsensus, agreementRate: total > 0 ? Math.round((executed / total) * 100) : null };
+  }, [auditEntries]);
+
   // Live event scans genuinely take several seconds (see lib/chunkedLogs.ts's
   // header — real, measured RPC latency, not a bug) — a real bug found while
   // verifying this live was showing "no window yet" during that wait, which
@@ -67,7 +76,7 @@ function Dashboard() {
             </Link>
             <span className="hidden text-2xs text-ink-faint sm:inline">Console</span>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <NetworkStatus />
             <AssetSelector value={asset} onChange={setAsset} />
             <WalletConnectButton />
@@ -165,7 +174,25 @@ function Dashboard() {
           </section>
         )}
 
-        <section>
+        <section className="mb-6 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-card border border-line bg-surface p-5 shadow-card sm:col-span-2">
+            <div className="mb-1 flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-ink">Consensus history</h2>
+              <span className="text-2xs text-ink-faint">last {Math.min(stats.total, 40)} windows</span>
+            </div>
+            <OutcomeHistory entries={auditEntries} />
+          </div>
+          <div className="flex flex-col gap-3">
+            <StatTile label="Windows resolved" value={String(stats.total)} accent="accent" />
+            <StatTile
+              label="Agreement rate"
+              value={stats.agreementRate === null ? "—" : `${stats.agreementRate}%`}
+              accent="up"
+            />
+          </div>
+        </section>
+
+        <section className="mb-6">
           <h2 className="mb-3 text-sm font-semibold text-ink">Audit log</h2>
           {!isDemo && liveAuditQuery.isLoading ? (
             <div className="h-40 animate-pulse rounded-card border border-line bg-surface2" />
@@ -173,7 +200,51 @@ function Dashboard() {
             <AuditLog entries={auditEntries} isDemo={isDemo} />
           )}
         </section>
+
+        <section className="overflow-hidden rounded-card border border-accent/20 bg-gradient-to-br from-accent/15 via-surface to-surface p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="text-base font-semibold text-ink">See exactly how a decision was made</h2>
+              <p className="mt-1 max-w-md text-sm text-ink-muted">
+                Every commit, reveal, and trade is a permanent chain event — read the mechanism, or check any window
+                yourself on Shannon&apos;s own explorer.
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1.5 rounded-pill bg-accent px-4 py-2 text-sm font-medium text-canvas transition-opacity hover:opacity-90"
+              >
+                How it works
+              </Link>
+              <a
+                href="https://shannon-explorer.somnia.network/address/0x70E06FCf44dF8fFD22e010Cf6629dc116Df12969"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-pill border border-line-2 px-4 py-2 text-sm font-medium text-ink-muted transition-colors hover:text-ink"
+              >
+                View contract
+                <ArrowUpRightIcon />
+              </a>
+            </div>
+          </div>
+        </section>
       </main>
+    </div>
+  );
+}
+
+function StatTile({ label, value, accent }: { label: string; value: string; accent?: "up" | "accent" }) {
+  const toneClasses = {
+    up: "border-up/25 bg-up/[0.08] text-up",
+    accent: "border-accent/25 bg-accent/[0.08] text-accent",
+    none: "border-line bg-surface text-ink",
+  }[accent ?? "none"];
+
+  return (
+    <div className={`flex-1 rounded-card border p-5 shadow-card ${toneClasses}`}>
+      <div className="font-mono text-2xl font-medium tabular-nums">{value}</div>
+      <div className="mt-1 text-xs text-ink-muted">{label}</div>
     </div>
   );
 }

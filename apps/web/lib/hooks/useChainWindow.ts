@@ -1,10 +1,17 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { CONSENSUS_VOTING_ADDRESS, CONSENSUS_VOTING_DEPLOY_BLOCK, POLL_INTERVAL_MS, isContractConfigured, type AssetSymbol } from "../config";
+import {
+  CONSENSUS_VOTING_ADDRESS,
+  CONSENSUS_VOTING_DEPLOY_BLOCK,
+  EVENT_SCAN_LOOKBACK_BLOCKS,
+  POLL_INTERVAL_MS,
+  isContractConfigured,
+  type AssetSymbol,
+} from "../config";
 import { publicClient } from "../publicClient";
 import { CONSENSUS_VOTING_ABI } from "../abi";
-import { getContractEventsChunked } from "../chunkedLogs";
+import { boundedScanFromBlock, getContractEventsChunked } from "../chunkedLogs";
 import { outcomeFromChain, voteFromChain, SIGNAL_ORDER, type SignalCardState, type WindowView } from "../types";
 
 const CONTRACT = {
@@ -34,6 +41,8 @@ export function useChainWindow(windowId: `0x${string}` | null, asset: AssetSymbo
     queryFn: async (): Promise<WindowView | null> => {
       if (!windowId || !isContractConfigured) return null;
 
+      const revealScanFromBlock = await boundedScanFromBlock(CONSENSUS_VOTING_DEPLOY_BLOCK, EVENT_SCAN_LOOKBACK_BLOCKS);
+
       const [w, threshold, s0, s1, s2] = await Promise.all([
         publicClient.readContract({ ...CONTRACT, functionName: "getWindow", args: [windowId] }),
         publicClient.readContract({ ...CONTRACT, functionName: "threshold" }),
@@ -61,7 +70,7 @@ export function useChainWindow(windowId: `0x${string}` | null, asset: AssetSymbo
               ...CONTRACT,
               eventName: "Revealed",
               args: { windowId, signer: addr },
-              fromBlock: CONSENSUS_VOTING_DEPLOY_BLOCK,
+              fromBlock: revealScanFromBlock,
             });
             const last = logs[logs.length - 1];
             if (last && "vote" in last.args && last.args.vote !== undefined) {

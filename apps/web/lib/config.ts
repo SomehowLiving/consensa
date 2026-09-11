@@ -58,6 +58,26 @@ const DEFAULT_CONSENSUS_VOTING_ADDRESS = "0x70E06FCf44dF8fFD22e010Cf6629dc116Df1
  */
 export const CONSENSUS_VOTING_DEPLOY_BLOCK = 483_827_970n;
 
+/**
+ * Second real bug found the same way, hours later: scanning from the fixed
+ * deploy block above is fine right after deploying, but Somnia produces
+ * blocks at a measured **~10/second** (confirmed via two blocks' own
+ * timestamps, not assumed) — so a contract that's simply been live for a
+ * while accumulates an enormous block range fast. 44 hours after this
+ * deployment, "from deploy block" meant scanning ~1.6M blocks — over 1,600
+ * chunks — which made every page load take a minute or more despite the
+ * concurrency fix in lib/chunkedLogs.ts. That's not a chunking problem, it's
+ * a "don't scan the whole history every time" problem. Every scan now starts
+ * at `max(deployBlock, latestBlock - EVENT_SCAN_LOOKBACK_BLOCKS)` instead —
+ * ~250k blocks is several hours of real activity at the measured rate, far
+ * more than one window's commit/reveal cycle ever needs, while keeping the
+ * worst case bounded to ~250 chunks regardless of how long the contract has
+ * been deployed. The real fix for "show complete history forever" is a proper
+ * indexer (docs/frontend.md §10) — this bound is what makes the live product
+ * usable today without one.
+ */
+export const EVENT_SCAN_LOOKBACK_BLOCKS = 250_000n;
+
 export const CONSENSUS_VOTING_ADDRESS = (process.env.NEXT_PUBLIC_CONSENSUS_VOTING_ADDRESS?.trim() ||
   DEFAULT_CONSENSUS_VOTING_ADDRESS) as `0x${string}` | "";
 

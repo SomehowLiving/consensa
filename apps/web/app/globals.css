@@ -3,52 +3,34 @@
 @tailwind utilities;
 
 /**
- * Design tokens, as RGB triplets (so Tailwind's `rgb(var(--x) / <alpha-value>)`
- * pattern in tailwind.config.ts can compose opacity modifiers like
- * `bg-accent/10`). Light is the default; dark overrides via
- * prefers-color-scheme, matching tailwind.config.ts's `darkMode: "media"` —
- * one variable flip instead of a `dark:` class on every element.
+ * Dark-first design tokens, as RGB triplets (Tailwind's `rgb(var(--x) /
+ * <alpha-value>)` pattern keeps opacity modifiers like `bg-accent/10`
+ * working). Committed to one visual world — a dark, card-rich console —
+ * rather than a light default with a dark override, matching the reference
+ * dashboards this redesign is built against.
  *
- * Palette is deliberately restrained: one brand accent (a deep indigo, used
- * for links/primary actions/focus only), one warm "live" accent reserved
- * strictly for in-progress/attention states, and desaturated semantic
- * green/red for Up/Down votes — not neon, not a gradient hero, not the
- * generic dark-mode-plus-single-glow-accent look this app used before.
+ * Colors are the dataviz skill's validated default status/categorical
+ * palette (good/warning/critical + violet categorical slot 7), not
+ * eyeballed — chosen so the same hexes work for both UI chrome and the
+ * real outcome-history chart below, and are already CVD-checked.
  */
 :root {
-  --color-canvas: 250 250 250;
-  --color-surface: 255 255 255;
-  --color-surface-2: 244 244 245;
-  --color-line: 228 228 231;
-  --color-line-2: 212 212 216;
-  --color-ink: 24 24 27;
-  --color-ink-muted: 82 82 91;
-  --color-ink-faint: 161 161 170;
-  --color-accent: 67 56 154;
-  --color-live: 180 92 6;
-  --color-up: 21 128 61;
-  --color-down: 185 28 28;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-canvas: 13 13 15;
-    --color-surface: 20 20 23;
-    --color-surface-2: 27 27 31;
-    --color-line: 39 39 42;
-    --color-line-2: 54 54 59;
-    --color-ink: 250 250 250;
-    --color-ink-muted: 161 161 170;
-    --color-ink-faint: 100 100 108;
-    --color-accent: 154 145 255;
-    --color-live: 217 141 41;
-    --color-up: 74 222 128;
-    --color-down: 248 113 113;
-  }
+  --color-canvas: 13 13 13;
+  --color-surface: 26 26 25;
+  --color-surface-2: 34 34 32;
+  --color-line: 44 44 42;
+  --color-line-2: 56 56 53;
+  --color-ink: 255 255 255;
+  --color-ink-muted: 195 194 183;
+  --color-ink-faint: 137 135 129;
+  --color-accent: 144 133 233;
+  --color-live: 250 178 25;
+  --color-up: 12 163 12;
+  --color-down: 208 59 59;
 }
 
 html {
-  color-scheme: light dark;
+  color-scheme: dark;
 }
 
 body {
@@ -58,7 +40,7 @@ body {
 }
 
 ::selection {
-  background: rgb(var(--color-accent) / 0.22);
+  background: rgb(var(--color-accent) / 0.3);
 }
 
 * {

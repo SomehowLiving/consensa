@@ -1,9 +1,15 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { CONSENSUS_VOTING_ADDRESS, CONSENSUS_VOTING_DEPLOY_BLOCK, POLL_INTERVAL_MS, isContractConfigured } from "../config";
+import {
+  CONSENSUS_VOTING_ADDRESS,
+  CONSENSUS_VOTING_DEPLOY_BLOCK,
+  EVENT_SCAN_LOOKBACK_BLOCKS,
+  POLL_INTERVAL_MS,
+  isContractConfigured,
+} from "../config";
 import { CONSENSUS_VOTING_ABI } from "../abi";
-import { getContractEventsChunked } from "../chunkedLogs";
+import { boundedScanFromBlock, getContractEventsChunked } from "../chunkedLogs";
 
 const CONTRACT = {
   address: CONSENSUS_VOTING_ADDRESS as `0x${string}`,
@@ -35,10 +41,11 @@ export function useLatestWindowId() {
     enabled: isContractConfigured,
     refetchInterval: POLL_INTERVAL_MS,
     queryFn: async (): Promise<`0x${string}` | null> => {
+      const fromBlock = await boundedScanFromBlock(CONSENSUS_VOTING_DEPLOY_BLOCK, EVENT_SCAN_LOOKBACK_BLOCKS);
       const logs = await getContractEventsChunked({
         ...CONTRACT,
         eventName: "Committed",
-        fromBlock: CONSENSUS_VOTING_DEPLOY_BLOCK,
+        fromBlock,
       });
       if (logs.length === 0) return null;
       // Committed is emitted on every commit, including the 2nd/3rd signer

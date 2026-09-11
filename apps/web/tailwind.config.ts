@@ -1,12 +1,10 @@
 import type { Config } from "tailwindcss";
 
-// Design tokens live as CSS custom properties (app/globals.css) so light and
-// dark mode are one declaration each, not a `dark:` variant on every class —
-// see that file's header. Tailwind just exposes them as ordinary color
-// utilities via the `rgb(var(--x) / <alpha-value>)` pattern, which keeps
+// Design tokens live as CSS custom properties (app/globals.css) — a single
+// committed dark palette, not a light/dark switch — exposed here as ordinary
+// Tailwind color utilities via `rgb(var(--x) / <alpha-value>)`, which keeps
 // opacity modifiers (`bg-accent/10`) working normally.
 const config: Config = {
-  darkMode: "media",
   content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./lib/**/*.{ts,tsx}"],
   theme: {
     extend: {
@@ -34,11 +32,12 @@ const config: Config = {
         "2xs": ["0.6875rem", { lineHeight: "1rem", letterSpacing: "0.02em" }],
       },
       boxShadow: {
-        card: "0 1px 2px rgba(15, 15, 20, 0.04), 0 1px 1px rgba(15, 15, 20, 0.03)",
-        raised: "0 4px 16px -4px rgba(15, 15, 20, 0.12), 0 1px 2px rgba(15, 15, 20, 0.06)",
+        card: "0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 1px rgba(0, 0, 0, 0.2)",
+        raised: "0 8px 24px -6px rgba(0, 0, 0, 0.5), 0 2px 4px rgba(0, 0, 0, 0.3)",
       },
       borderRadius: {
-        card: "0.75rem",
+        card: "1.25rem",
+        pill: "999px",
       },
     },
   },

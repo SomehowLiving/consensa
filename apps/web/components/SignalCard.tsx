@@ -1,5 +1,6 @@
 import { SIGNAL_META, type SignalCardState } from "@/lib/types";
 import { formatAddress, formatConfidence, formatTxHash } from "@/lib/format";
+import { Identicon } from "./Identicon";
 
 interface SignalCardProps {
   signal: SignalCardState;
@@ -58,9 +59,12 @@ export function SignalCard({ signal }: SignalCardProps) {
       </div>
 
       <div className="mt-auto space-y-1 border-t border-line px-4 py-3 font-mono text-2xs text-ink-faint">
-        <div className="flex justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
           <span>Signer</span>
-          <span>{formatAddress(signal.signerAddress)}</span>
+          <span className="flex items-center gap-1.5">
+            {signal.signerAddress && <Identicon address={signal.signerAddress} size={14} />}
+            {formatAddress(signal.signerAddress)}
+          </span>
         </div>
         {signal.commitTxHash && (
           <div className="flex justify-between gap-2">

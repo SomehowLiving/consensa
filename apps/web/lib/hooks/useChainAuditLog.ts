@@ -1,10 +1,16 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { CONSENSUS_VOTING_ADDRESS, CONSENSUS_VOTING_DEPLOY_BLOCK, POLL_INTERVAL_MS, isContractConfigured } from "../config";
+import {
+  CONSENSUS_VOTING_ADDRESS,
+  CONSENSUS_VOTING_DEPLOY_BLOCK,
+  EVENT_SCAN_LOOKBACK_BLOCKS,
+  POLL_INTERVAL_MS,
+  isContractConfigured,
+} from "../config";
 import { publicClient } from "../publicClient";
 import { CONSENSUS_VOTING_ABI } from "../abi";
-import { getContractEventsChunked } from "../chunkedLogs";
+import { boundedScanFromBlock, getContractEventsChunked } from "../chunkedLogs";
 import { outcomeFromChain, type AuditLogEntry } from "../types";
 
 const CONTRACT = {
@@ -31,9 +37,10 @@ export function useChainAuditLog(limit = 30) {
     enabled: isContractConfigured,
     refetchInterval: POLL_INTERVAL_MS * 2,
     queryFn: async (): Promise<AuditLogEntry[]> => {
+      const fromBlock = await boundedScanFromBlock(CONSENSUS_VOTING_DEPLOY_BLOCK, EVENT_SCAN_LOOKBACK_BLOCKS);
       const [resolvedLogs, executedLogs] = await Promise.all([
-        getContractEventsChunked({ ...CONTRACT, eventName: "Resolved", fromBlock: CONSENSUS_VOTING_DEPLOY_BLOCK }),
-        getContractEventsChunked({ ...CONTRACT, eventName: "ExecutionRecorded", fromBlock: CONSENSUS_VOTING_DEPLOY_BLOCK }),
+        getContractEventsChunked({ ...CONTRACT, eventName: "Resolved", fromBlock }),
+        getContractEventsChunked({ ...CONTRACT, eventName: "ExecutionRecorded", fromBlock }),
       ]);
 
       const executionByWindow = new Map<string, { dreamdexTxHash: `0x${string}` }>();
