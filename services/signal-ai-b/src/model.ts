@@ -7,7 +7,7 @@
 // underlying model as well removes even shared-model-bias as a source of
 // correlated error. Neither service's config references the other's.
 
-import { callChatCompletion, parseDirectionalCall, type DirectionalCall } from "@consensa/shared";
+import { callChatCompletion, parseDirectionalCall, type AgentHealth, type DirectionalCall } from "@consensa/shared";
 import type { SignalAiBConfig } from "./config.js";
 
 export interface ModelContext {
@@ -45,18 +45,24 @@ function buildUserPrompt(ctx: ModelContext): string {
   ].join("\n");
 }
 
-export async function computeAiVote(cfg: SignalAiBConfig, ctx: ModelContext): Promise<DirectionalCall | null> {
+export async function computeAiVote(cfg: SignalAiBConfig, ctx: ModelContext, health: AgentHealth): Promise<DirectionalCall | null> {
   try {
     const raw = await callChatCompletion({
       baseUrl: cfg.AI_B_BASE_URL,
       apiKey: cfg.AI_B_API_KEY,
+      fallbackApiKey: cfg.AI_B_API_KEY_2,
       model: cfg.AI_B_MODEL,
       systemPrompt: SYSTEM_PROMPT,
       userPrompt: buildUserPrompt(ctx),
       temperature: 0,
+      maxTokens: cfg.AI_B_MAX_TOKENS,
     });
-    return parseDirectionalCall(raw);
+    const call = parseDirectionalCall(raw);
+    if (call) health.markHealthy();
+    else health.markFailure(new Error("no usable model response"));
+    return call;
   } catch (e) {
+    health.markFailure(e);
     console.error(`[signal-ai-b] model call failed, sitting this cycle out: ${(e as Error).message}`);
     return null;
   }

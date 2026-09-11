@@ -88,6 +88,8 @@ export function getDemoAuditLog(nowMs: number = Date.now()): AuditLogEntry[] {
         asset: w.asset,
         closedAt: w.revealDeadline,
         outcome: w.outcome,
+        noConsensusReason:
+          w.outcome === "NoConsensus" ? (w.upVotes + w.downVotes < w.threshold ? "insufficient-votes" : "split-votes") : undefined,
         upVotes: w.upVotes,
         downVotes: w.downVotes,
         executed: w.execution !== null,

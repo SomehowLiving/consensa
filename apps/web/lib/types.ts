@@ -4,6 +4,7 @@ import type { AssetSymbol } from "./config";
  * Do not add values here that aren't in the enum. */
 export const OUTCOME = ["Pending", "Up", "Down", "NoConsensus"] as const;
 export type OutcomeName = (typeof OUTCOME)[number];
+export type NoConsensusReason = "insufficient-votes" | "split-votes";
 
 /** Mirrors `ConsensusVoting.Vote` exactly. */
 export const VOTE = ["Down", "Up"] as const;
@@ -130,6 +131,9 @@ export interface AuditLogEntry {
   asset: AssetSymbol;
   closedAt: number; // unix seconds, commitDeadline/revealDeadline-derived
   outcome: OutcomeName;
+  /** Derived from the resolved tally. The contract records the outcome, while
+   * this explains whether NoConsensus came from abstention or disagreement. */
+  noConsensusReason?: NoConsensusReason;
   upVotes: number;
   downVotes: number;
   executed: boolean;

@@ -5,6 +5,8 @@ export * from "./hashVote.js";
 export * from "./addresses.js";
 export * from "./contract.js";
 export * from "./pendingRevealStore.js";
+export * from "./windowAttemptStore.js";
+export * from "./agentHealth.js";
 export * from "./llm.js";
 export * from "./spotHistory.js";
 export { consensusVotingAbi } from "./abi/ConsensusVoting.js";

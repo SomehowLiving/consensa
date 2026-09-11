@@ -8,14 +8,14 @@
 // (dotenv was listed but never invoked anywhere in this repo).
 import "dotenv/config";
 import { createExchange, loadConfig as loadEcConfig, shutdown as shutdownEc } from "@dreamdex-bot-kit/ec-core";
-import { ConsensusVotingSigner, PendingRevealStore, Vote, hashVote, randomSalt, somniaChain, SpotHistory, type WindowId } from "@consensa/shared";
+import { AgentHealth, ConsensusVotingSigner, PendingRevealStore, Vote, WindowAttemptStore, hashVote, randomSalt, somniaChain, SpotHistory, startAgentHealthServer, type WindowId } from "@consensa/shared";
 import { loadSignalAiBConfig } from "./config.js";
 import { computeAiVote, type ModelContext } from "./model.js";
 import { selectCurrentBtcWindow, type BtcWindow } from "./window.js";
 
 const log = (s: string) => console.log(`${new Date().toISOString()} [signal-ai-b] ${s}`);
 
-async function computeVote(cfg: ReturnType<typeof loadSignalAiBConfig>, history: SpotHistory, w: BtcWindow): Promise<Vote | null> {
+async function computeVote(cfg: ReturnType<typeof loadSignalAiBConfig>, history: SpotHistory, w: BtcWindow, health: AgentHealth): Promise<Vote | null> {
   const now = Date.now();
   const mom = history.momentum(now);
   if (!mom) {
@@ -33,7 +33,7 @@ async function computeVote(cfg: ReturnType<typeof loadSignalAiBConfig>, history:
     timeToExpiryMinutes: w.expiryMs === null ? null : (w.expiryMs - now) / 60_000,
   };
 
-  const call = await computeAiVote(cfg, ctx);
+  const call = await computeAiVote(cfg, ctx, health);
   if (!call) {
     log("model produced no usable call this cycle — sitting out (fail closed)");
     return null;
@@ -79,6 +79,9 @@ async function main() {
   const rpcUrl = cfg.RPC_URL ?? chain.rpcUrls.default.http[0]!;
   const cv = new ConsensusVotingSigner({ chain, rpcUrl, address: cfg.CONSENSUS_VOTING_ADDRESS, privateKey: cfg.SIGNER_AI_B_KEY });
   const store = new PendingRevealStore(cfg.STATE_FILE);
+  const attempts = new WindowAttemptStore(cfg.ATTEMPT_STATE_FILE);
+  const health = new AgentHealth("signal-ai-b");
+  const healthServer = startAgentHealthServer(cfg.STATUS_PORT, health);
   const history = new SpotHistory(cfg.AI_B_MOMENTUM_WINDOW_MS, cfg.AI_B_MAX_SPOT_AGE_MS, cfg.AI_B_VOL_WINDOW_MS);
 
   log(`up as ${cv.signerAddress} on ${cfg.NETWORK} · consensusVoting=${cfg.CONSENSUS_VOTING_ADDRESS} · model=${cfg.AI_B_MODEL}`);
@@ -99,8 +102,9 @@ async function main() {
       const w = await selectCurrentBtcWindow(ecCtx, px?.price ?? 0);
       if (!w) {
         log("no actionable BTC window right now");
-      } else if (!store.get(w.windowId)) {
-        const vote = await computeVote(cfg, history, w);
+      } else if (!store.get(w.windowId) && attempts.canAttempt(w.windowId, Date.now(), cfg.AI_B_MAX_ATTEMPTS_PER_WINDOW)) {
+        attempts.recordAttempt(w.windowId, Date.now(), cfg.AI_B_RETRY_BACKOFF_MS);
+        const vote = await computeVote(cfg, history, w, health);
         if (vote !== null) {
           const salt = randomSalt();
           const commitHash = hashVote(w.windowId, cv.signerAddress, vote, salt);
@@ -108,6 +112,7 @@ async function main() {
             const hash = await cv.commit(w.windowId, commitHash);
             await cv.waitForReceipt(hash);
             store.set({ windowId: w.windowId, vote, salt });
+            attempts.clear(w.windowId);
             log(`committed ${Vote[vote]} for window ${w.windowId} (tx ${hash})`);
           } catch (e) {
             const msg = (e as Error).message;
@@ -125,6 +130,7 @@ async function main() {
   }
 
   await shutdownEc(ecCtx);
+  healthServer?.close();
   log("stopped");
 }
 

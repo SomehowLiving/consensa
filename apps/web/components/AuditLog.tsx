@@ -10,6 +10,11 @@ const OUTCOME_DOT: Record<AuditLogEntry["outcome"], string> = {
   NoConsensus: "bg-accent",
 };
 
+function outcomeDot(entry: AuditLogEntry): string {
+  if (entry.outcome !== "NoConsensus") return OUTCOME_DOT[entry.outcome];
+  return entry.noConsensusReason === "split-votes" ? "bg-live" : "bg-accent";
+}
+
 export function AuditLog({ entries, isDemo }: { entries: AuditLogEntry[]; isDemo: boolean }) {
   if (entries.length === 0) {
     return (
@@ -42,10 +47,17 @@ export function AuditLog({ entries, isDemo }: { entries: AuditLogEntry[]; isDemo
                 </td>
                 <td className="px-4 py-2.5 text-ink-muted">{e.asset}</td>
                 <td className="px-4 py-2.5">
-                  <span className="inline-flex items-center gap-1.5 text-ink">
-                    <span className={`h-1.5 w-1.5 rounded-full ${OUTCOME_DOT[e.outcome]}`} />
-                    {e.outcome}
-                  </span>
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 text-ink">
+                      <span className={`h-1.5 w-1.5 rounded-full ${outcomeDot(e)}`} />
+                      {e.outcome}
+                    </span>
+                    {e.noConsensusReason && (
+                      <div className="mt-0.5 text-2xs text-ink-faint">
+                        {e.noConsensusReason === "insufficient-votes" ? "insufficient votes" : "split votes"}
+                      </div>
+                    )}
+                  </div>
                 </td>
                 <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-ink-muted">
                   {e.upVotes}U / {e.downVotes}D

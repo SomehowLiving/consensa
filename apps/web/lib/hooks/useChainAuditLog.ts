@@ -65,13 +65,18 @@ export function useChainAuditLog(limit = 30) {
         .map((log): AuditLogEntry => {
           const windowId = log.args.windowId as `0x${string}`;
           const execution = executionByWindow.get(windowId);
+          const outcome = outcomeFromChain(Number(log.args.outcome ?? 0));
+          const upVotes = Number(log.args.upVotes ?? 0);
+          const downVotes = Number(log.args.downVotes ?? 0);
           return {
             windowId,
             asset: "BTC",
             closedAt: log.blockNumber ? blockTimestamps.get(log.blockNumber) ?? 0 : 0,
-            outcome: outcomeFromChain(Number(log.args.outcome ?? 0)),
-            upVotes: Number(log.args.upVotes ?? 0),
-            downVotes: Number(log.args.downVotes ?? 0),
+            outcome,
+            noConsensusReason:
+              outcome === "NoConsensus" ? (upVotes + downVotes < 2 ? "insufficient-votes" : "split-votes") : undefined,
+            upVotes,
+            downVotes,
             executed: Boolean(execution),
             dreamdexTxHash: execution?.dreamdexTxHash,
             isDemo: false,

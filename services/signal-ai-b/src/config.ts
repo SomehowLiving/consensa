@@ -34,13 +34,31 @@ const schema = z.object({
   /// future — provider lineups drift.
   AI_B_BASE_URL: z.string().url().default("https://api.groq.com/openai/v1"),
   AI_B_API_KEY: z.string().min(1, "AI_B_API_KEY is required"),
+  /// A second key for the same provider, tried once if the primary key
+  /// fails with an auth/quota/rate-limit status. Optional — omit to keep
+  /// single-key behavior. See packages/shared/src/llm.ts.
+  AI_B_API_KEY_2: z.string().optional(),
   AI_B_MODEL: z.string().default("openai/gpt-oss-20b"),
+  /// `openai/gpt-oss-20b` is a reasoning model: it spends tokens on an
+  /// internal chain-of-thought (returned separately as `reasoning`) before
+  /// writing the final `content` — confirmed live by calling Groq's API
+  /// directly. At the old default of 128, a real mean-reversion prompt's
+  /// reasoning phase can consume the entire budget, leaving `content`
+  /// empty (`parseDirectionalCall` correctly treats that as no vote, but
+  /// it's silently losing real votes to a token cap, not to an actual
+  /// model refusal). 512 leaves headroom for both phases; re-check this
+  /// if the model or prompt changes.
+  AI_B_MAX_TOKENS: numWithDefault(512),
+  AI_B_RETRY_BACKOFF_MS: numWithDefault(30_000),
+  AI_B_MAX_ATTEMPTS_PER_WINDOW: numWithDefault(2),
+  STATUS_PORT: numWithDefault(4302),
 
   AI_B_MOMENTUM_WINDOW_MS: numWithDefault(60_000),
   AI_B_VOL_WINDOW_MS: numWithDefault(600_000),
   AI_B_MAX_SPOT_AGE_MS: numWithDefault(15_000),
 
   STATE_FILE: z.string().default(".consensa/signal-ai-b-pending.json"),
+  ATTEMPT_STATE_FILE: z.string().default(".consensa/signal-ai-b-attempts.json"),
 });
 
 export type SignalAiBConfig = z.infer<typeof schema>;

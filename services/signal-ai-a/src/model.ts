@@ -11,7 +11,7 @@
 // from a mean-reversion stance. Both are legitimate, real trading
 // philosophies — the disagreement this can produce is honest, not arbitrary.
 
-import { callChatCompletion, parseDirectionalCall, type DirectionalCall } from "@consensa/shared";
+import { callChatCompletion, parseDirectionalCall, type AgentHealth, type DirectionalCall } from "@consensa/shared";
 import type { SignalAiAConfig } from "./config.js";
 
 export interface ModelContext {
@@ -49,18 +49,24 @@ function buildUserPrompt(ctx: ModelContext): string {
 
 /// Returns null (never a guess) if the call fails or the response can't be
 /// strictly parsed — see docs/security.md "untrusted input handling".
-export async function computeAiVote(cfg: SignalAiAConfig, ctx: ModelContext): Promise<DirectionalCall | null> {
+export async function computeAiVote(cfg: SignalAiAConfig, ctx: ModelContext, health: AgentHealth): Promise<DirectionalCall | null> {
   try {
     const raw = await callChatCompletion({
       baseUrl: cfg.AI_A_BASE_URL,
       apiKey: cfg.AI_A_API_KEY,
+      fallbackApiKey: cfg.AI_A_API_KEY_2,
       model: cfg.AI_A_MODEL,
       systemPrompt: SYSTEM_PROMPT,
       userPrompt: buildUserPrompt(ctx),
       temperature: 0,
+      maxTokens: cfg.AI_A_MAX_TOKENS,
     });
-    return parseDirectionalCall(raw);
+    const call = parseDirectionalCall(raw);
+    if (call) health.markHealthy();
+    else health.markFailure(new Error("no usable model response"));
+    return call;
   } catch (e) {
+    health.markFailure(e);
     console.error(`[signal-ai-a] model call failed, sitting this cycle out: ${(e as Error).message}`);
     return null;
   }

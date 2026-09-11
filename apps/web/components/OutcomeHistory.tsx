@@ -24,6 +24,11 @@ const OUTCOME_COLOR: Record<AuditLogEntry["outcome"], string> = {
   NoConsensus: "bg-accent",
 };
 
+function outcomeColor(entry: AuditLogEntry): string {
+  if (entry.outcome !== "NoConsensus") return OUTCOME_COLOR[entry.outcome];
+  return entry.noConsensusReason === "split-votes" ? "bg-live" : "bg-accent";
+}
+
 export function OutcomeHistory({ entries }: { entries: AuditLogEntry[] }) {
   const ordered = [...entries].sort((a, b) => a.closedAt - b.closedAt).slice(-40);
 
@@ -37,8 +42,8 @@ export function OutcomeHistory({ entries }: { entries: AuditLogEntry[] }) {
         {ordered.map((e) => (
           <div
             key={e.windowId}
-            title={`${e.outcome} · ${e.upVotes}U/${e.downVotes}D · ${formatUnixSeconds(e.closedAt)}`}
-            className={`w-full min-w-[3px] flex-1 rounded-t-sm transition-opacity hover:opacity-80 ${OUTCOME_COLOR[e.outcome]}`}
+            title={`${e.outcome}${e.noConsensusReason ? ` (${e.noConsensusReason.replace("-", " ")})` : ""} · ${e.upVotes}U/${e.downVotes}D · ${formatUnixSeconds(e.closedAt)}`}
+            className={`w-full min-w-[3px] flex-1 rounded-t-sm transition-opacity hover:opacity-80 ${outcomeColor(e)}`}
             style={{ height: e.outcome === "NoConsensus" ? "35%" : "100%" }}
           />
         ))}
@@ -46,7 +51,8 @@ export function OutcomeHistory({ entries }: { entries: AuditLogEntry[] }) {
       <div className="mt-3 flex items-center gap-4 text-2xs text-ink-muted">
         <Legend swatch="bg-up" label="Up" />
         <Legend swatch="bg-down" label="Down" />
-        <Legend swatch="bg-accent" label="No consensus" />
+        <Legend swatch="bg-accent" label="Insufficient votes" />
+        <Legend swatch="bg-live" label="Split votes" />
       </div>
     </div>
   );

@@ -22,7 +22,15 @@ const schema = z.object({
   /// Together, Fireworks, etc. all support the same request shape).
   AI_A_BASE_URL: z.string().url().default("https://api.openai.com/v1"),
   AI_A_API_KEY: z.string().min(1, "AI_A_API_KEY is required"),
+  /// A second key for the same provider, tried once if the primary key
+  /// fails with an auth/quota/rate-limit status. Optional — omit to keep
+  /// single-key behavior. See packages/shared/src/llm.ts.
+  AI_A_API_KEY_2: z.string().optional(),
   AI_A_MODEL: z.string().default("gpt-4o-mini"),
+  AI_A_MAX_TOKENS: numWithDefault(128),
+  AI_A_RETRY_BACKOFF_MS: numWithDefault(30_000),
+  AI_A_MAX_ATTEMPTS_PER_WINDOW: numWithDefault(2),
+  STATUS_PORT: numWithDefault(4301),
 
   /// Momentum window this service reads spot history over — intentionally
   /// the same shape as signal-quant's QUANT_* knobs, renamed AI_A_* since
@@ -32,6 +40,7 @@ const schema = z.object({
   AI_A_MAX_SPOT_AGE_MS: numWithDefault(15_000),
 
   STATE_FILE: z.string().default(".consensa/signal-ai-a-pending.json"),
+  ATTEMPT_STATE_FILE: z.string().default(".consensa/signal-ai-a-attempts.json"),
 });
 
 export type SignalAiAConfig = z.infer<typeof schema>;
