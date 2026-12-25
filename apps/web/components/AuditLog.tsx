@@ -66,7 +66,7 @@ export function AuditLog({ entries, isDemo }: { entries: AuditLogEntry[]; isDemo
                 <td className="px-4 py-2.5 font-mono text-xs text-ink-faint">{formatTxHash(e.dreamdexTxHash)}</td>
                 <td className="px-4 py-2.5 text-right">
                   <Link
-                    href={`/window/${e.windowId}${isDemo ? "?demo=1" : ""}`}
+                    href={`/window?id=${e.windowId}${isDemo ? "&demo=1" : ""}`}
                     className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:opacity-80"
                   >
                     View

@@ -8,7 +8,7 @@ import auditLogFixtures from "./fixtures/audit-log.json";
 
 /**
  * Demo mode data source. Activated by `?demo=1` (see app/page.tsx /
- * app/window/[windowId]/page.tsx), this loader stands in for live chain
+ * app/window/page.tsx), this loader stands in for live chain
  * reads entirely — no RPC calls happen in demo mode. See docs/frontend.md
  * "Data models" for the full fixture schema (lib/demo/types.ts) and why
  * timestamps are stored as offsets-from-now rather than fixed epoch values.

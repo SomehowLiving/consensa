@@ -45,7 +45,7 @@ export function PositionTicket({ windowId, outcome, execution, settlement, isDem
           </div>
         </div>
         <Link
-          href={`/window/${windowId}${isDemo ? "?demo=1" : ""}`}
+          href={`/window?id=${windowId}${isDemo ? "&demo=1" : ""}`}
           className="inline-flex items-center gap-1 rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-line-2 hover:text-ink"
         >
           View audit trail
