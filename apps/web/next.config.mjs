@@ -1,6 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Every page reads the chain from the browser, so the site is plain files.
+  output: "export",
   // No ESLint config is checked in for this hackathon build; avoid the
   // interactive "install eslint?" prompt during `next build` in CI/non-TTY
   // environments by skipping the lint step there explicitly.

@@ -6,6 +6,7 @@ import { Providers } from "./providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://consensa.somehowliving.tech"),
   title: "Consensa — Live Consensus Feed",
   description:
     "Three methodologically distinct signals, committed and revealed on-chain, must agree before a trade fires.",

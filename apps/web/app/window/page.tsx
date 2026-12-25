@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useMemo } from "react";
+import { Suspense, useMemo } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
@@ -22,9 +22,9 @@ import type { WindowView } from "@/lib/types";
  * tally, contract call, settlement result, one-click export. See
  * docs/frontend.md "Data models".
  */
-export default function WindowDetailPage({ params }: { params: Promise<{ windowId: string }> }) {
-  const { windowId } = use(params);
+function WindowDetail() {
   const searchParams = useSearchParams();
+  const windowId = searchParams.get("id") ?? "";
   const isDemo = searchParams.get("demo") === "1";
 
   const demoWindow = useMemo(() => (isDemo ? getDemoWindowById(windowId) : null), [isDemo, windowId]);
@@ -112,5 +112,14 @@ export default function WindowDetailPage({ params }: { params: Promise<{ windowI
         )}
       </main>
     </div>
+  );
+}
+
+// The id is in the query string because the site is exported as static files.
+export default function WindowDetailPage() {
+  return (
+    <Suspense fallback={<div className="p-10 text-sm text-ink-muted">Loading…</div>}>
+      <WindowDetail />
+    </Suspense>
   );
 }
